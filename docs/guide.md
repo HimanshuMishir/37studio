@@ -130,6 +130,7 @@ From source the service is called `37studio`, and in the desktop app the command
 | Gemini | Generated images and video clips |
 | fal.ai | More video models: Seedance, Kling, Veo, Wan and others |
 | ElevenLabs | Voiceover, sound effects, music and cloned voices |
+| Kokoro | Free voiceovers made on your computer, no key |
 | Codex | Sign in with a ChatGPT plan, no API key. Runs count against your plan |
 | OpenCode, OpenAI, xAI, OpenRouter | More models for the agent. Each adds its newest models to the model menus |
 
@@ -293,15 +294,23 @@ To generate by hand, use the project's **Generate** tab: **Image**, **Video clip
 
 The agent asks before media on one project goes past the limit in **Settings → Spending**.
 
+### Free voiceovers with Kokoro
+
+Kokoro speaks voiceovers on your own computer: no key, no cost, and your scripts stay there.
+
+- Click **Set up Kokoro** in **Settings → AI services**. It's a one-time download of about 1.5 GB and takes a few minutes. Outside Docker it needs Python 3.10, 3.11 or 3.12.
+- It speaks English, Spanish, French, Hindi, Italian and Portuguese. Other languages, cloned voices, sound effects and music need ElevenLabs.
+- Without an ElevenLabs key, videos in those languages use Kokoro by themselves. With a key, pick a Kokoro voice in **Settings → AI services → Voices** or for one brand.
+
 ### Brand voices
 
-On a brand's **Voices** tab (needs an ElevenLabs key):
+On a brand's **Voices** tab (needs an ElevenLabs key or Kokoro):
 
 - **Clone a voice** from 1–3 minutes of one person speaking clearly with no music. Audio or video files both work. Cloning needs a paid ElevenLabs plan, and you need the speaker's permission.
-- **Add an ElevenLabs voice** from your own ElevenLabs account.
+- **Add a voice** from your own ElevenLabs account, or one of Kokoro's.
 - Click the star to make a voice the default for its language.
 
-The agent uses the default for the video's language. Name another in chat, like "use Rahim's voice", and it can even re-speak a finished video's voiceover with the same words and timing. Then press **Export** again.
+The agent uses the default for the video's language. Name another in chat, like "use Rahim's voice", and it can even re-speak a finished video's voiceover with the same words and timing (ElevenLabs voices only). Then press **Export** again.
 
 Brands with no voices use the voices in **Settings → AI services**.
 

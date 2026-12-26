@@ -4,6 +4,9 @@ What changed in each release of 37Studio, newest first. Your copy shows when a n
 
 ## [Unreleased]
 
+### Added
+- **Free voiceovers without a key**: click **Set up Kokoro** in Settings → AI services and videos can speak English, Spanish, French, Hindi, Italian or Portuguese on your own computer. It costs nothing and your scripts stay with you. Pick its voices in Settings or on a brand's Voices tab, next to your ElevenLabs ones.
+
 ## [0.16.0] - 2026-11-23
 
 ### Added

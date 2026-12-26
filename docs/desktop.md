@@ -88,7 +88,7 @@ For changes that aren't released yet, or to work on the app.
   | Claude Code | the editor agent, the Assistant, captions and replies |
   | ffmpeg | cutting, probing and encoding video |
   | Node.js 22 or newer | rendering, previews and the timeline editor (HyperFrames runs through `npx`; its Chrome downloads by itself on the first render) |
-  | Python 3 with venv | transcription and YouTube or Drive imports (faster-whisper and yt-dlp install themselves on first use, about 200 MB) |
+  | Python 3 with venv | transcription and YouTube or Drive imports (faster-whisper and yt-dlp install themselves on first use, about 200 MB). Free Kokoro voiceovers, if you set them up, need version 3.10, 3.11 or 3.12 |
   | Noto fonts | Bangla, other non-Latin scripts and emoji in rendered videos |
   | Git for Windows (Windows only) | the shell Claude Code runs the agent's commands through |
 

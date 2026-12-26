@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/Shaitrish/37studio/internal/config"
+	"github.com/Shaitrish/37studio/internal/gen"
 	"github.com/Shaitrish/37studio/internal/httpapi"
 	"github.com/Shaitrish/37studio/internal/proc"
 	"github.com/Shaitrish/37studio/internal/textutil"
@@ -68,8 +69,14 @@ func EnsureTool(name string) error {
 // InstallTool is POST /api/tools/{name}: Settings' "Set up" buttons.
 func InstallTool(r *http.Request) (any, error) {
 	name := r.PathValue("name")
+	if name == "kokoro" {
+		if err := gen.SetUpKokoro(); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"installed": true}, nil
+	}
 	if _, ok := tools[name]; !ok {
-		return nil, httpapi.Bad("unknown tool " + name + "; one of: codex, opencode")
+		return nil, httpapi.Bad("unknown tool " + name + "; one of: codex, opencode, kokoro")
 	}
 	if err := EnsureTool(name); err != nil {
 		return nil, err

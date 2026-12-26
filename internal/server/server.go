@@ -268,6 +268,7 @@ func getMeta(r *http.Request) (any, error) {
 			"python":       python,
 			"gemini":       os.Getenv("GEMINI_API_KEY") != "",
 			"eleven":       os.Getenv("ELEVENLABS_API_KEY") != "",
+			"kokoro":       gen.KokoroReady(),
 			"anthropic":    os.Getenv("ANTHROPIC_API_KEY") != "" || os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") != "",
 			"codex":        agent.CodexReady(),
 			"claude_login": keys.ClaudeLoggedIn(),

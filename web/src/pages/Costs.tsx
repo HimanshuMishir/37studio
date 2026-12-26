@@ -11,7 +11,7 @@ interface Costs {
   total: number; this_month: number;
 }
 
-const providerName: Record<string, string> = { anthropic: "Claude", gemini: "Gemini", elevenlabs: "ElevenLabs", opencode: "OpenCode", codex: "Codex (ChatGPT plan)", fal: "fal.ai" };
+const providerName: Record<string, string> = { anthropic: "Claude", gemini: "Gemini", elevenlabs: "ElevenLabs", opencode: "OpenCode", codex: "Codex (ChatGPT plan)", fal: "fal.ai", kokoro: "Kokoro (free)" };
 
 export default function Costs() {
   const { data: c } = useApi<Costs>("/costs");

@@ -3,6 +3,8 @@ import { MicrophoneIcon, PencilSimpleIcon, PlusIcon, StarIcon, TrashIcon, Warnin
 import { api, BrandVoice, bytes, fail, languageName, languages, Meta, Tenant, toast, upload, useApi, Voice } from "../api";
 import { DropZone, Empty, Field, Modal, Progress } from "../ui";
 
+const isKokoro = (v: Pick<BrandVoice, "voice_id">) => /^[a-z][fm]_/.test(v.voice_id); // kokoro.go
+
 const spoken = (v: Pick<BrandVoice, "language">) => (v.language ? languageName(v.language) : "Any language");
 
 /** The brand's voices: the editor agent speaks voiceovers in them, and can switch a finished video to one. */
@@ -14,15 +16,15 @@ export function VoicesTab({ tenant }: { tenant: Tenant }) {
   async function remove(v: BrandVoice) {
     if (!confirm(v.cloned
       ? `Delete the voice "${v.name}"? It is also deleted from your ElevenLabs account. Videos already made keep their audio.`
-      : `Remove "${v.name}" from ${tenant.name}? It stays in your ElevenLabs account.`)) return;
+      : `Remove "${v.name}" from ${tenant.name}? ${isKokoro(v) ? "You can add it again any time." : "It stays in your ElevenLabs account."}`)) return;
     api(`/brand-voices/${v.id}`, { method: "DELETE" }).then(reload, fail);
   }
   return (
     <div className="stack">
-      {meta && !meta.env.eleven && (
+      {meta && !meta.env.eleven && !meta.env.kokoro && (
         <div className="card card-b row" style={{ background: "var(--danger-soft)", borderColor: "var(--border)" }}>
           <WarningIcon size={16} color="var(--danger)" style={{ flex: "none" }} />
-          <span className="spacer small">Voices need an ElevenLabs key. Add it in Settings → AI services, then come back here.</span>
+          <span className="spacer small">Voices need an ElevenLabs key or the free Kokoro voices. Add either in Settings → AI services, then come back here.</span>
           <a className="btn sm" href="#/settings">Open Settings</a>
         </div>
       )}
@@ -40,7 +42,7 @@ export function VoicesTab({ tenant }: { tenant: Tenant }) {
                     <strong className="ellipsis">{v.name}</strong>
                     {!!v.is_default && <span className="pill green">Default for {v.language ? languageName(v.language) : "every language"}</span>}
                   </div>
-                  <div className="small muted ellipsis">{[spoken(v), v.cloned ? "cloned here" : "from ElevenLabs", v.notes].filter(Boolean).join(" · ")}</div>
+                  <div className="small muted ellipsis">{[spoken(v), v.cloned ? "cloned here" : isKokoro(v) ? "Kokoro, free" : "from ElevenLabs", v.notes].filter(Boolean).join(" · ")}</div>
                 </div>
                 {v.samples[0] && <audio src={v.samples[0].url} controls preload="none" style={{ height: 32, maxWidth: 260 }} aria-label={`Sample of ${v.name}`} />}
                 <button className="btn ghost sm icon" title={v.is_default ? "Stop using as default" : `Make the default for ${spoken(v).toLowerCase()}`}
@@ -54,12 +56,12 @@ export function VoicesTab({ tenant }: { tenant: Tenant }) {
           </div>
         ) : (
           <Empty icon={<MicrophoneIcon size={28} />} title="No voices for this brand yet">
-            Clone the founder's or presenter's voice from a short recording, or pick a voice from your ElevenLabs account. Until then, videos use the voice in Settings.
+            Clone the founder's or presenter's voice from a short recording, or pick an existing voice. Until then, videos use the voice in Settings.
           </Empty>
         )}
         <div className="card-b row wrap" style={{ borderTop: "1px solid var(--border)" }}>
-          <button className="btn primary" disabled={!meta?.env.eleven} onClick={() => setOpen("clone")}><MicrophoneIcon size={15} /> Clone a voice</button>
-          <button className="btn" disabled={!meta?.env.eleven} onClick={() => setOpen("pick")}><PlusIcon size={15} /> Add an ElevenLabs voice</button>
+          <button className="btn primary" disabled={!meta?.env.eleven} title={meta && !meta.env.eleven ? "Cloning needs an ElevenLabs key" : undefined} onClick={() => setOpen("clone")}><MicrophoneIcon size={15} /> Clone a voice</button>
+          <button className="btn" disabled={!meta?.env.eleven && !meta?.env.kokoro} onClick={() => setOpen("pick")}><PlusIcon size={15} /> Add a voice</button>
         </div>
       </div>
       {open && <VoiceModal tenant={tenant} mode={open} onClose={() => setOpen(undefined)} onSaved={() => { setOpen(undefined); reload(); }} />}
@@ -99,8 +101,8 @@ function VoiceModal({ tenant, mode, onClose, onSaved }: { tenant: Tenant; mode: 
   }
 
   const ready = editing ? !!name.trim() : mode === "pick" ? !!voiceId : !!name.trim() && samples.length > 0;
-  const title = editing ? `Edit ${editing.name}` : mode === "pick" ? "Add an ElevenLabs voice" : "Clone a voice";
-  const sub = editing ? undefined : mode === "pick" ? "Any voice in your ElevenLabs account: premade, from their voice library, or cloned there."
+  const title = editing ? `Edit ${editing.name}` : mode === "pick" ? "Add a voice" : "Clone a voice";
+  const sub = editing ? undefined : mode === "pick" ? "Any voice in your ElevenLabs account (premade, from their voice library, or cloned there), or a free Kokoro voice if you set Kokoro up."
     : "ElevenLabs makes a copy of the voice from a recording. It's made once and reused in every video.";
   return (
     <Modal help="generated-media-and-voices" title={title} sub={sub} onClose={onClose}
@@ -113,8 +115,9 @@ function VoiceModal({ tenant, mode, onClose, onSaved }: { tenant: Tenant; mode: 
               setVoiceId(e.target.value);
               const v = account?.find((x) => x.id === e.target.value);
               if (v && !name) setName(v.name);
+              if (v && isKokoro({ voice_id: v.id })) setLanguage(v.language ?? ""); // it speaks only this one
             }}>
-              <option value="">{account ? "Pick a voice" : "Loading your voices…"}</option>
+              <option value="">{account ? "Pick a voice" : "Loading voices…"}</option>
               {account?.map((v) => <option key={v.id} value={v.id}>{[v.name, v.language, v.gender, v.use].filter(Boolean).join(" · ")}</option>)}
             </select>
           </Field>

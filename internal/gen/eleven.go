@@ -1,4 +1,5 @@
-// Package gen calls the media generators: Gemini for images and video, ElevenLabs for voice, sound effects and music.
+// Package gen calls the media generators: Gemini for images and video, ElevenLabs for voice, sound effects and music,
+// and Kokoro for free voiceovers on this computer.
 package gen
 
 import (
@@ -50,7 +51,11 @@ func elevenSend(req *http.Request) ([]byte, error) {
 	return raw, err
 }
 
+// Voice speaks a script: a Kokoro voice on this computer, any other at ElevenLabs.
 func Voice(pid, tenant int64, text, voice, out string) error {
+	if IsKokoroVoice(voice) {
+		return kokoroVoice(pid, tenant, text, voice, out)
+	}
 	if voice == "" {
 		return errors.New("no voice configured: pick one in Settings → AI services")
 	}
@@ -98,8 +103,15 @@ func Music(pid, tenant int64, prompt string, seconds float64, out string) error 
 	return nil
 }
 
-// ListVoices feeds the voice pickers in Settings.
+// ListVoices feeds the voice pickers: Kokoro's voices once it is set up, then the ElevenLabs account's.
 func ListVoices(r *http.Request) (any, error) {
+	out := []map[string]any{}
+	if KokoroReady() {
+		out = listKokoroVoices()
+	}
+	if len(out) > 0 && os.Getenv("ELEVENLABS_API_KEY") == "" {
+		return out, nil
+	}
 	raw, err := eleven("GET", "/v2/voices?page_size=100", nil)
 	if err != nil {
 		return nil, httpapi.Bad(err.Error())
@@ -113,7 +125,6 @@ func ListVoices(r *http.Request) (any, error) {
 		} `json:"voices"`
 	}
 	json.Unmarshal(raw, &res)
-	out := []map[string]any{}
 	for _, v := range res.Voices {
 		out = append(out, map[string]any{"id": v.ID, "name": v.Name, "language": v.Labels["language"],
 			"gender": v.Labels["gender"], "use": v.Labels["use_case"], "preview": v.Preview})

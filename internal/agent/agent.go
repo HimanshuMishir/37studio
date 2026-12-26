@@ -197,7 +197,7 @@ The editor can open comp/ in HyperFrames Studio, the timeline editor, and move, 
 ## Paid AI media (billed per use, so only when footage and brand assets can't do the job; say what you generated)
 37studio gen image --prompt "..." --out comp/assets/name.png [--aspect 16:9] [--size 2K] [--ref path ...]
 37studio gen video --prompt "..." --out work/name.mp4 [--aspect 9:16] [--image first-frame.png]
-37studio gen voice --prompt "the exact script to speak" --out comp/assets/vo.mp3 [--voice "<brand voice name>"]   (ElevenLabs; without --voice it uses the brand's default voice for the video's language; write the script in that language)
+37studio gen voice --prompt "the exact script to speak" --out comp/assets/vo.mp3 [--voice "<brand voice name>"]   (ElevenLabs, or Kokoro on this computer for free; without --voice it uses the brand's default voice for the video's language; write the script in that language. Kokoro also writes <out>.segments.json with each sentence's start and end in seconds: time captions to it)
 37studio gen revoice --audio comp/assets/vo.mp3 --voice "<brand voice name>" --out comp/assets/vo.mp3   (ElevenLabs voice changer: the same recording spoken by another voice, with the same words and timing)
 37studio gen sfx --prompt "soft whoosh transition" --seconds 1.5 --out comp/assets/whoosh.mp3   (ElevenLabs sound effects)
 37studio gen music --prompt "upbeat lo-fi bed, no vocals, 90 bpm" --seconds 30 --out comp/assets/music.mp3   (ElevenLabs music, 3 s minimum)
@@ -293,7 +293,7 @@ func performanceText(tenant int64) string {
 func voicesText(tenant int64) string {
 	vs, _ := store.Rows("select name, language, notes, is_default from brand_voices where tenant_id=? order by is_default desc, name", tenant)
 	if len(vs) == 0 {
-		return "none saved for this brand, so voiceovers use the app's default voice. The editor can clone a voice from a recording, or add an ElevenLabs voice, on the brand's Voices tab."
+		return "none saved for this brand, so voiceovers use the app's default voice. The editor can clone a voice from a recording, or add an existing one, on the brand's Voices tab."
 	}
 	lines := []string{"the brand's saved voices; pass the name to --voice."}
 	for _, v := range vs {
