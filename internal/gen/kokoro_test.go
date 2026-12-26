@@ -121,3 +121,22 @@ func TestKokoroSentences(t *testing.T) {
 		t.Errorf("sentences = %q", got)
 	}
 }
+
+// An environment counts as set up only once Kokoro has spoken in it: a package that installs can still not work.
+func TestKokoroReady(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("STUDIO37_KOKORO_PYTHON", "")
+	for _, k := range []string{"HOME", "XDG_CACHE_HOME", "LocalAppData"} { // where each system's cache folder comes from
+		t.Setenv(k, home)
+	}
+	venv := kokoroVenv()
+	os.MkdirAll(filepath.Dir(venvPython(venv)), 0o755)
+	os.WriteFile(venvPython(venv), nil, 0o755)
+	if KokoroReady() {
+		t.Error("ready before it has spoken")
+	}
+	os.WriteFile(filepath.Join(venv, kokoroSpoke), nil, 0o644)
+	if !KokoroReady() {
+		t.Error("not ready after it has spoken")
+	}
+}
