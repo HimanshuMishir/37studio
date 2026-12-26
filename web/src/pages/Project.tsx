@@ -564,7 +564,7 @@ function Generate({ p, meta }: { p: Project; meta?: Meta }) {
   const [aspect, setAspect] = useState(p.aspect === "16:9" ? "16:9" : "9:16");
   const [seconds, setSeconds] = useState(kind === "music" ? p.seconds || 30 : 2);
   const k = genKinds.find((x) => x.value === kind)!;
-  const ready = meta?.env[k.provider] || (kind === "voice" && meta?.env.kokoro);
+  const ready = meta?.env[k.provider] || (kind === "voice" && (meta?.env.kokoro || meta?.env.edge));
   const visual = kind === "image" || kind === "video";
   async function submit() {
     try {

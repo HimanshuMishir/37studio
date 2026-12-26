@@ -51,10 +51,13 @@ func elevenSend(req *http.Request) ([]byte, error) {
 	return raw, err
 }
 
-// Voice speaks a script: a Kokoro voice on this computer, any other at ElevenLabs.
+// Voice speaks a script: a Kokoro voice on this computer, an Edge voice at Microsoft, any other at ElevenLabs.
 func Voice(pid, tenant int64, text, voice, out string) error {
 	if IsKokoroVoice(voice) {
 		return kokoroVoice(pid, tenant, text, voice, out)
+	}
+	if IsEdgeVoice(voice) {
+		return edgeVoice(pid, tenant, text, voice, out)
 	}
 	if voice == "" {
 		return errors.New("no voice configured: pick one in Settings → AI services")
@@ -103,11 +106,14 @@ func Music(pid, tenant int64, prompt string, seconds float64, out string) error 
 	return nil
 }
 
-// ListVoices feeds the voice pickers: Kokoro's voices once it is set up, then the ElevenLabs account's.
+// ListVoices feeds the voice pickers: Kokoro's and Edge's voices once they are set up, then the ElevenLabs account's.
 func ListVoices(r *http.Request) (any, error) {
 	out := []map[string]any{}
 	if KokoroReady() {
 		out = listKokoroVoices()
+	}
+	if EdgeReady() {
+		out = append(out, listEdgeVoices()...)
 	}
 	if len(out) > 0 && os.Getenv("ELEVENLABS_API_KEY") == "" {
 		return out, nil

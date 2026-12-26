@@ -150,7 +150,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
   const { data, setData } = useApi<Record<string, string>>("/settings");
   const { data: meta, reload: reloadMeta } = useApi<Meta>("/meta");
   const { data: keys, setData: setKeys } = useApi<KeyInfo[]>("/keys");
-  const { data: voices, error: voiceErr } = useApi<Voice[]>(meta?.env.eleven || meta?.env.kokoro ? "/voices" : null);
+  const { data: voices, error: voiceErr } = useApi<Voice[]>(meta?.env.eleven || meta?.env.kokoro || meta?.env.edge ? "/voices" : null);
   const tab = tabs.some((t) => t.id === tabParam) ? tabParam! : "start";
   const setTab = (t: string) => { location.hash = `#/settings/${t}`; };
   const [s, setS] = useState<Record<string, string>>({});
@@ -182,7 +182,8 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
     if (!/^[A-Za-z]{3}$/.test(s.currency ?? "")) return fail(new Error("Pick a currency, or type its 3-letter code."));
     if (!(Number(s.fx_rate) > 0)) return fail(new Error(`Enter how many ${s.currency} one US dollar buys, so costs show correctly.`));
     try {
-      const saved = await api<Record<string, string>>("/settings", { method: "PUT", body: { ...s, currency: s.currency.toUpperCase() } });
+      const { edge_voices: _, ...form } = s; // has its own switch (switchEdge), so this copy may be out of date
+      const saved = await api<Record<string, string>>("/settings", { method: "PUT", body: { ...form, currency: s.currency.toUpperCase() } });
       setData(saved);
       setDisplay(saved);
       toast("Settings saved");
@@ -212,6 +213,17 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
     toast("Setting up Kokoro; this takes a few minutes");
     try { await api("/tools/kokoro", { body: {} }); toast("Kokoro is ready: its voices are in the voice menus"); } catch (e) { fail(e); }
     setAddingKokoro(false);
+    reloadMeta();
+  }
+  const [addingEdge, setAddingEdge] = useState(false);
+  async function switchEdge(on: boolean) {
+    setAddingEdge(true);
+    try {
+      if (on) await api("/tools/edge", { body: {} });
+      else await api("/settings", { method: "PUT", body: { edge_voices: "false" } });
+      toast(on ? "Edge voices are on: they're in the voice menus" : "Edge voices are off");
+    } catch (e) { fail(e); }
+    setAddingEdge(false);
     reloadMeta();
   }
   const local = (usd: number) => money(usd * (Number(s.fx_rate) || 1), s.currency || "USD"); // live preview before saving
@@ -318,7 +330,14 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
                   <button className="btn sm" disabled={addingKokoro} onClick={setUpKokoro}>{addingKokoro ? "Setting up…" : "Set up Kokoro"}</button>
                 </div>
               )}
-              {(meta?.env.eleven || meta?.env.kokoro) && (
+              {meta && (
+                <div className="note-box small row wrap" style={{ gap: 10 }}>
+                  <span className="spacer">{meta.env.edge ? "Edge voices are on. Every script spoken with one is sent to Microsoft."
+                    : "Edge voices are Microsoft's free Hindi and Indian English voices. They're made online: every script spoken with one is sent to Microsoft, through an unofficial client that could stop working. Off unless you turn them on, and used only where you pick one."}</span>
+                  <button className="btn sm" disabled={addingEdge} onClick={() => switchEdge(!meta.env.edge)}>{addingEdge ? "One moment…" : meta.env.edge ? "Turn off" : "Turn on Edge voices"}</button>
+                </div>
+              )}
+              {(meta?.env.eleven || meta?.env.kokoro || meta?.env.edge) && (
                 <Section title="Voices" sub={"For brands with no voice of their own." + (meta.env.kokoro ? " Kokoro's voices are free and run on this computer; each speaks one language, so videos in another language Kokoro knows use its voice for that one." : "")}>
                   {meta.env.eleven && <Field label="Voice for Bangla videos">{voicePicker("voice_bn", "bn")}</Field>}
                   <Field label={meta.env.eleven ? "Voice for other languages" : "Voice"}>{voicePicker("voice_default", "en")}</Field>

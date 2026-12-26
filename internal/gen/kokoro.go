@@ -52,29 +52,34 @@ func kokoroVoiceFor(lang string) string {
 	return ""
 }
 
-func kokoroVenv() string {
+// cacheVenv is where a voice engine's own Python environment lives, or "" when this computer has no cache folder.
+func cacheVenv(name string) string {
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(cache, "37studio", "kokoro")
+	return filepath.Join(cache, "37studio", name)
 }
 
-// kokoroPython is the Python that has Kokoro, or "" before it is set up. pip installs a package after everything it
-// needs, so an install that stopped halfway has no kokoro folder yet.
-func kokoroPython() string {
-	if p := config.Env("STUDIO37_KOKORO_PYTHON", ""); p != "" {
-		return p
-	}
-	venv := kokoroVenv()
+// venvPython is a virtualenv's Python once module is installed in it, else "". pip installs a package after everything
+// it needs, so an install that stopped halfway has no module folder yet.
+func venvPython(venv, module string) string {
 	py, lib := filepath.Join(venv, "bin", "python"), filepath.Join(venv, "lib", "python3*", "site-packages")
 	if runtime.GOOS == "windows" {
 		py, lib = filepath.Join(venv, "Scripts", "python.exe"), filepath.Join(venv, "Lib", "site-packages")
 	}
-	if found, _ := filepath.Glob(filepath.Join(lib, "kokoro", "__init__.py")); venv == "" || len(found) == 0 {
+	if found, _ := filepath.Glob(filepath.Join(lib, module, "__init__.py")); venv == "" || len(found) == 0 {
 		return ""
 	}
 	return py
+}
+
+// kokoroPython is the Python that has Kokoro, or "" before it is set up.
+func kokoroPython() string {
+	if p := config.Env("STUDIO37_KOKORO_PYTHON", ""); p != "" {
+		return p
+	}
+	return venvPython(cacheVenv("kokoro"), "kokoro")
 }
 
 // KokoroReady reports whether free local voiceovers are set up on this computer.
@@ -92,11 +97,11 @@ func SetUpKokoro() error {
 		if err != nil {
 			return err
 		}
-		venv := kokoroVenv()
+		venv := cacheVenv("kokoro")
 		if venv == "" {
 			return errors.New("can't find this computer's cache folder to install Kokoro into")
 		}
-		if err := installPython(sys, venv, kokoroPackage); err != nil {
+		if err := installPython(sys, venv, kokoroPackage, true); err != nil {
 			return fmt.Errorf("setting up Kokoro failed: %w", err)
 		}
 	}
@@ -109,13 +114,14 @@ func SetUpKokoro() error {
 	return err
 }
 
-func installPython(sys, venv, pkg string) error {
+// installPython makes a fresh virtualenv with one package in it, and PyTorch first if the package needs that.
+func installPython(sys, venv, pkg string, torch bool) error {
 	pip := []string{filepath.Join(venv, "bin", "python"), "-m", "pip", "install", "--quiet", "--disable-pip-version-check"}
 	if runtime.GOOS == "windows" {
 		pip[0] = filepath.Join(venv, "Scripts", "python.exe")
 	}
 	steps := [][]string{{sys, "-m", "venv", "--clear", venv}}
-	if runtime.GOOS == "linux" {
+	if torch && runtime.GOOS == "linux" {
 		// PyPI's Linux torch brings several GB of NVIDIA libraries that a model this small doesn't need.
 		steps = append(steps, append(pip[:len(pip):len(pip)], "--index-url", "https://download.pytorch.org/whl/cpu", "torch"))
 	}
@@ -139,6 +145,18 @@ func pythonForKokoro() (string, error) {
 	return "", errors.New("Kokoro needs Python 3.10, 3.11 or 3.12, and none is installed here: install Python 3.12, then try again")
 }
 
+// systemPython is any Python 3 on this computer. Windows tries python first: python3 there is usually the Microsoft
+// Store stub.
+func systemPython() (string, error) {
+	for _, n := range []string{"python", "python3"} {
+		p, err := exec.LookPath(n)
+		if err == nil && proc.Command(p, "-c", "import sys; sys.exit(sys.version_info[0] != 3)").Run() == nil {
+			return p, nil
+		}
+	}
+	return "", errors.New("Python 3 isn't installed, or isn't on PATH: install it, then try again")
+}
+
 type segment struct {
 	Start float64 `json:"start"`
 	End   float64 `json:"end"`
@@ -146,21 +164,26 @@ type segment struct {
 }
 
 func kokoroRun(text, voice, wav string) ([]segment, error) {
-	in, _ := json.Marshal(map[string]string{"text": text, "voice": voice, "out": wav})
-	cmd := proc.Command(kokoroPython(), "-I", "-c", kokoroScript)
+	return speak("Kokoro", kokoroPython(), kokoroScript, text, voice, wav)
+}
+
+// speak runs one of the embedded voice scripts, which write the audio to out and answer with the sentence timings.
+func speak(engine, py, script, text, voice, out string) ([]segment, error) {
+	in, _ := json.Marshal(map[string]string{"text": text, "voice": voice, "out": out})
+	cmd := proc.Command(py, "-I", "-c", script)
 	cmd.Env = append(os.Environ(), "HF_HUB_DISABLE_TELEMETRY=1", "PYTHONIOENCODING=utf-8")
 	cmd.Stdin = bytes.NewReader(in)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	raw, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("Kokoro couldn't make the voiceover: %s", textutil.Tail(strings.TrimSpace(stderr.String()+"\n"+err.Error()), 500))
+		return nil, fmt.Errorf("%s couldn't make the voiceover: %s", engine, textutil.Tail(strings.TrimSpace(stderr.String()+"\n"+err.Error()), 500))
 	}
 	var res struct {
 		Segments []segment `json:"segments"`
 	}
-	if err := json.Unmarshal(out, &res); err != nil {
-		return nil, fmt.Errorf("Kokoro sent back something unexpected: %.200s", out)
+	if err := json.Unmarshal(raw, &res); err != nil {
+		return nil, fmt.Errorf("%s sent back something unexpected: %.200s", engine, raw)
 	}
 	return res.Segments, nil
 }

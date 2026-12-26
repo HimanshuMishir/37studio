@@ -367,6 +367,7 @@ var settingDefaults = map[string]string{
 	"voice_default":         "Xb7hH8MSUJpSbSDYk0k2", // Alice, ElevenLabs premade
 	"voice_bn":              "70QpbCWFDvTpWo8ZKOUb", // Niharika, energetic Bengali creator
 	"voice_price_per_1k":    "0.20",
+	"edge_voices":           "false", // Microsoft's online voices: free, but scripts go to Microsoft, so off until asked for
 	"revoice_model":         "eleven_multilingual_sts_v2",
 	"revoice_price_per_min": "0.20", // ElevenLabs voice changer bills about 1,000 credits a minute, like 1,000 characters of voiceover
 	"sfx_price_per_sec":     "0.01",
