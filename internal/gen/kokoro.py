@@ -4,6 +4,7 @@ Reads {"text", "voice", "out"} as JSON on stdin, writes a 24 kHz mono WAV to out
 sentence's start and end in seconds. The model (about 330 MB) and each voice download from Hugging Face on first use.
 """
 import json
+import os
 import re
 import sys
 import wave
@@ -51,7 +52,10 @@ def sentences(text):
 
 
 def main():
-    answer, sys.stdout = sys.stdout, sys.stderr  # the libraries print progress and warnings
+    # Only the answer goes to stdout. The libraries print there, and so does the pip that fetches the English word list
+    # on first use, so the descriptor itself has to move, not just sys.stdout.
+    answer = os.fdopen(os.dup(1), "w")
+    os.dup2(2, 1)
     req = json.loads(sys.stdin.buffer.read())
 
     import numpy as np
@@ -84,6 +88,7 @@ def main():
         w.setframerate(RATE)
         w.writeframes((samples * 32767).astype("<i2").tobytes())
     answer.write(json.dumps({"segments": segments}) + "\n")
+    answer.close()
 
 
 if __name__ == "__main__":
