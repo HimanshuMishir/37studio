@@ -48,7 +48,11 @@ func edgePython() string {
 	if p := config.Env("STUDIO37_EDGE_PYTHON", ""); p != "" {
 		return p
 	}
-	return venvPython(cacheVenv("edgetts"), "edge_tts")
+	py := venvPython(cacheVenv("edgetts"))
+	if _, err := os.Stat(py); err != nil {
+		return ""
+	}
+	return py
 }
 
 // EdgeReady reports whether the person turned Edge voices on, and they are installed.
@@ -62,7 +66,7 @@ var edgeMu sync.Mutex
 func SetUpEdge() error {
 	edgeMu.Lock()
 	defer edgeMu.Unlock()
-	if edgePython() == "" {
+	if config.Env("STUDIO37_EDGE_PYTHON", "") == "" { // running it again repairs an install that stopped halfway
 		sys, err := systemPython()
 		if err != nil {
 			return err
@@ -71,7 +75,7 @@ func SetUpEdge() error {
 		if venv == "" {
 			return errors.New("can't find this computer's cache folder to install Edge voices into")
 		}
-		if err := installPython(sys, venv, edgePackage, false); err != nil {
+		if err := installPython(sys, venv, []string{edgePackage}); err != nil {
 			return fmt.Errorf("setting up Edge voices failed: %w", err)
 		}
 	}
