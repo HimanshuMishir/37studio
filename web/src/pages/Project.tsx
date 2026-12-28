@@ -564,7 +564,7 @@ function Generate({ p, meta }: { p: Project; meta?: Meta }) {
   const [aspect, setAspect] = useState(p.aspect === "16:9" ? "16:9" : "9:16");
   const [seconds, setSeconds] = useState(kind === "music" ? p.seconds || 30 : 2);
   const k = genKinds.find((x) => x.value === kind)!;
-  const ready = meta?.env[k.provider];
+  const ready = meta?.env[k.provider] || (kind === "voice" && (meta?.env.kokoro || meta?.env.maya || meta?.env.edge));
   const visual = kind === "image" || kind === "video";
   async function submit() {
     try {
@@ -593,7 +593,7 @@ function Generate({ p, meta }: { p: Project; meta?: Meta }) {
           )}
           {kind === "voice" && <span className="small muted">Voice for {languageName(p.language || "en")} from Settings</span>}
           <span className="spacer" />
-          {!ready && <span className="small muted">Add a {k.provider === "gemini" ? "Gemini" : "ElevenLabs"} key in Settings → AI services to enable</span>}
+          {!ready && <span className="small muted">Add {k.provider === "gemini" ? "a Gemini key" : kind === "voice" ? "an ElevenLabs key, or set up free Kokoro voices," : "an ElevenLabs key"} in Settings → AI services to enable</span>}
           <button className="btn" disabled={!ready || !prompt.trim()} onClick={submit}><SparkleIcon size={15} /> Generate</button>
         </div>
       </div>

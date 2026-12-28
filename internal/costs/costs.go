@@ -29,6 +29,15 @@ func Quote(p map[string]any) map[string]any {
 		if u["provider"] == "fal" {
 			label = "fal.ai " + store.Str(u["item"])
 		}
+		if u["provider"] == "kokoro" {
+			label = "Kokoro " + store.Str(u["item"])
+		}
+		if u["provider"] == "maya" {
+			label = "Maya " + store.Str(u["item"])
+		}
+		if u["provider"] == "edge" {
+			label = "Edge " + store.Str(u["item"])
+		}
 		var name string // a service connected in Settings → Other services, booked by `37studio api`
 		if store.DB.QueryRow("select name from integrations where id=?", u["provider"]).Scan(&name) == nil {
 			label = name + " " + store.Str(u["item"])

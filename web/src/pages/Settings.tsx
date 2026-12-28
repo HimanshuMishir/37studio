@@ -6,6 +6,7 @@ import {
 import { api, bytes, connectGuideURL, desktop, donateURL, fail, languageName, makerURL, Meta, money, repoURL, setDisplay, toast, useApi, Voice } from "../api";
 import { Field, HelpButton, Seg } from "../ui";
 import { Brand, BrandId } from "../brands";
+import { freeEngine } from "./Voices";
 
 interface KeyInfo { name: string; label: string; hint: string; set: boolean; last4?: string; source: "" | "app" | "env" }
 
@@ -150,7 +151,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
   const { data, setData } = useApi<Record<string, string>>("/settings");
   const { data: meta, reload: reloadMeta } = useApi<Meta>("/meta");
   const { data: keys, setData: setKeys } = useApi<KeyInfo[]>("/keys");
-  const { data: voices, error: voiceErr } = useApi<Voice[]>(meta?.env.eleven ? "/voices" : null);
+  const { data: voices, error: voiceErr, reload: reloadVoices } = useApi<Voice[]>(meta?.env.eleven || meta?.env.kokoro || meta?.env.maya || meta?.env.edge ? "/voices" : null);
   const tab = tabs.some((t) => t.id === tabParam) ? tabParam! : "start";
   const setTab = (t: string) => { location.hash = `#/settings/${t}`; };
   const [s, setS] = useState<Record<string, string>>({});
@@ -171,7 +172,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
     return (
       <div className="row">
         <select className="select" value={s[k] ?? ""} onChange={(e) => setS({ ...s, [k]: e.target.value })}>
-          {!cur && <option value={s[k]}>{s[k] || "Pick a voice"}</option>}
+          {!cur && <option value={s[k]}>{freeEngine({ voice_id: s[k] ?? "" }) ? `${s[k]} (${freeEngine({ voice_id: s[k] })} is off: pick another)` : meta?.env.eleven ? s[k] || "Pick a voice" : meta?.env.kokoro ? "Automatic: Kokoro, by language" : "Pick a voice"}</option>}
           {list.map((v) => <option key={v.id} value={v.id}>{v.name} · {languageName(v.language ?? "?")}{v.gender ? `, ${v.gender}` : ""}</option>)}
         </select>
         {cur?.preview && <button className="btn icon" type="button" title="Play a sample" aria-label={`Play ${cur.name}`} onClick={() => new Audio(cur.preview).play()}>▶</button>}
@@ -182,7 +183,8 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
     if (!/^[A-Za-z]{3}$/.test(s.currency ?? "")) return fail(new Error("Pick a currency, or type its 3-letter code."));
     if (!(Number(s.fx_rate) > 0)) return fail(new Error(`Enter how many ${s.currency} one US dollar buys, so costs show correctly.`));
     try {
-      const saved = await api<Record<string, string>>("/settings", { method: "PUT", body: { ...s, currency: s.currency.toUpperCase() } });
+      const { edge_voices: _, ...form } = s; // has its own switch (switchEdge), so this copy may be out of date
+      const saved = await api<Record<string, string>>("/settings", { method: "PUT", body: { ...form, currency: s.currency.toUpperCase() } });
       setData(saved);
       setDisplay(saved);
       toast("Settings saved");
@@ -205,6 +207,36 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
     try { await api("/tools/opencode", { body: {} }); toast("OpenCode is ready: its models are in the model menus"); } catch (e) { fail(e); }
     setInstalling(false);
     reloadMeta();
+  }
+  const [addingKokoro, setAddingKokoro] = useState(false);
+  async function setUpKokoro() {
+    setAddingKokoro(true);
+    toast("Setting up Kokoro; this takes a few minutes");
+    try { await api("/tools/kokoro", { body: {} }); toast("Kokoro is ready: its voices are in the voice menus"); } catch (e) { fail(e); }
+    setAddingKokoro(false);
+    reloadMeta();
+    reloadVoices();
+  }
+  const [addingMaya, setAddingMaya] = useState(false);
+  async function setUpMaya() {
+    setAddingMaya(true);
+    toast("Setting up Maya; the download can take a while");
+    try { await api("/tools/maya", { body: {} }); toast("Maya is ready: its Hindi voices are in the voice menus"); } catch (e) { fail(e); }
+    setAddingMaya(false);
+    reloadMeta();
+    reloadVoices();
+  }
+  const [addingEdge, setAddingEdge] = useState(false);
+  async function switchEdge(on: boolean) {
+    setAddingEdge(true);
+    try {
+      if (on) await api("/tools/edge", { body: {} });
+      else await api("/settings", { method: "PUT", body: { edge_voices: "false" } });
+      toast(on ? "Edge voices are on: they're in the voice menus" : "Edge voices are off");
+    } catch (e) { fail(e); }
+    setAddingEdge(false);
+    reloadMeta();
+    reloadVoices();
   }
   const local = (usd: number) => money(usd * (Number(s.fx_rate) || 1), s.currency || "USD"); // live preview before saving
   const card = (p: Provider, extra?: React.ReactNode, advanced?: React.ReactNode) =>
@@ -243,7 +275,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
                 <div className="filelist">
                   <Step done={claudeReady} title="Connect Claude" required text="Edits your videos, writes captions and drafts replies." action="Connect" onClick={() => setTab("ai")} brands={["claude"]} />
                   <Step done={isSet("GEMINI_API_KEY")} title="Images and video clips" text="Add a Gemini key to make pictures and short clips for your videos." action="Add" onClick={() => setTab("ai")} brands={["gemini"]} />
-                  <Step done={isSet("ELEVENLABS_API_KEY")} title="Voiceovers and music" text="Add an ElevenLabs key for narration, sound effects and music." action="Add" onClick={() => setTab("ai")} brands={["elevenlabs"]} />
+                  <Step done={isSet("ELEVENLABS_API_KEY")} title="Voiceovers and music" text="Add an ElevenLabs key for narration, sound effects and music, or set up Kokoro for free narration." action="Add" onClick={() => setTab("ai")} brands={["elevenlabs"]} />
                   <Step done={socialReady > 0} title="Social apps" text={`${socialReady} of ${socialProviders.length} set up. Bluesky and Mastodon need no app: connect them on a brand's Social tab.`}
                     action="Set up" onClick={() => setTab("social")} brands={["facebook", "instagram", "youtube", "tiktok"]} />
                 </div>
@@ -295,13 +327,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
                 )}
                 <Field label="Price per second" hint="USD, for the Costs page and the spending check">{input("video_price_per_sec", { type: "number", min: 0, step: 0.01 })}</Field>
               </Section>
-              {card(aiProviders[2], meta?.env.eleven && (
-                <div className="form">
-                  <Field label="Voice for Bangla videos">{voicePicker("voice_bn", "bn")}</Field>
-                  <Field label="Voice for other languages">{voicePicker("voice_default", "en")}</Field>
-                  {voiceErr && <p className="small full" style={{ color: "var(--danger)" }}>{voiceErr}</p>}
-                </div>
-              ), (
+              {card(aiProviders[2], null, (
                 <div className="form">
                   <Field label="Voice model" hint="eleven_v4 speaks Bangla">{input("voice_model")}</Field>
                   <Field label="Voiceover price" hint="USD per 1,000 characters">{input("voice_price_per_1k", { type: "number", min: 0, step: 0.01 })}</Field>
@@ -310,6 +336,32 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
                   <Field label="Music price" hint="USD per minute">{input("music_price_per_min", { type: "number", min: 0, step: 0.01 })}</Field>
                 </div>
               ))}
+              {meta && !meta.env.kokoro && (
+                <div className="note-box small row wrap" style={{ gap: 10 }}>
+                  <span className="spacer">No ElevenLabs key? Kokoro speaks voiceovers for free on this computer, in English, Spanish, French, Hindi, Italian and Portuguese. Your scripts stay here. It's a one-time download of about 1.5 GB and needs Python 3.10 to 3.12.</span>
+                  <button className="btn sm" disabled={addingKokoro} onClick={setUpKokoro}>{addingKokoro ? "Setting up…" : "Set up Kokoro"}</button>
+                </div>
+              )}
+              {meta?.env.maya_runs && !meta.env.maya && (
+                <div className="note-box small row wrap" style={{ gap: 10 }}>
+                  <span className="spacer">Maya speaks more natural Hindi than Kokoro, free on this Mac, and your scripts stay here. It's a one-time download of about 4 GB, and needs Python 3.11 to 3.13 and about 4 GB of free memory. A Mac with 8 GB may not manage it, even with other apps closed.</span>
+                  <button className="btn sm" disabled={addingMaya} onClick={setUpMaya}>{addingMaya ? "Setting up…" : "Set up Maya"}</button>
+                </div>
+              )}
+              {meta && (
+                <div className="note-box small row wrap" style={{ gap: 10 }}>
+                  <span className="spacer">{meta.env.edge ? "Edge voices are on. Every script spoken with one is sent to Microsoft."
+                    : "Edge voices are Microsoft's free Hindi and Indian English voices. They're made online: every script spoken with one is sent to Microsoft, through an unofficial client that could stop working. Off unless you turn them on, and used only where you pick one."}</span>
+                  <button className="btn sm" disabled={addingEdge} onClick={() => switchEdge(!meta.env.edge)}>{addingEdge ? "One moment…" : meta.env.edge ? "Turn off" : "Turn on Edge voices"}</button>
+                </div>
+              )}
+              {(meta?.env.eleven || meta?.env.kokoro || meta?.env.maya || meta?.env.edge) && (
+                <Section title="Voices" sub={"For brands with no voice of their own." + (meta.env.kokoro ? " Kokoro's voices are free and run on this computer; each speaks one language, so videos in another language Kokoro knows use its voice for that one." : "")}>
+                  {meta.env.eleven && <Field label="Voice for Bangla videos">{voicePicker("voice_bn", "bn")}</Field>}
+                  <Field label={meta.env.eleven ? "Voice for other languages" : "Voice"}>{voicePicker("voice_default", "en")}</Field>
+                  {voiceErr && <p className="small full" style={{ color: "var(--danger)" }}>{voiceErr}</p>}
+                </Section>
+              )}
               <h3 className="settings-h">Other services</h3>
               <OtherServices />
             </>

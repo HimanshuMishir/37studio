@@ -1,4 +1,5 @@
-// Package gen calls the media generators: Gemini for images and video, ElevenLabs for voice, sound effects and music.
+// Package gen calls the media generators: Gemini for images and video, ElevenLabs for voice, sound effects and music,
+// and Kokoro for free voiceovers on this computer.
 package gen
 
 import (
@@ -7,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 
@@ -50,7 +52,17 @@ func elevenSend(req *http.Request) ([]byte, error) {
 	return raw, err
 }
 
+// Voice speaks a script: a Kokoro or Maya voice on this computer, an Edge voice at Microsoft, any other at ElevenLabs.
 func Voice(pid, tenant int64, text, voice, out string) error {
+	if IsKokoroVoice(voice) {
+		return kokoroVoice(pid, tenant, text, voice, out)
+	}
+	if IsMayaVoice(voice) {
+		return mayaVoice(pid, tenant, text, voice, out)
+	}
+	if IsEdgeVoice(voice) {
+		return edgeVoice(pid, tenant, text, voice, out)
+	}
 	if voice == "" {
 		return errors.New("no voice configured: pick one in Settings → AI services")
 	}
@@ -62,6 +74,7 @@ func Voice(pid, tenant int64, text, voice, out string) error {
 	if err := os.WriteFile(out, audio, 0o644); err != nil {
 		return err
 	}
+	os.Remove(out + ".segments.json") // a free voice's timings, if it spoke this file before
 	chars := float64(len([]rune(text)))
 	costs.Record("elevenlabs", pid, tenant, "voice "+store.Setting("voice_model"), chars, chars/1000*store.SettingF("voice_price_per_1k"), out)
 	return nil
@@ -98,9 +111,17 @@ func Music(pid, tenant int64, prompt string, seconds float64, out string) error 
 	return nil
 }
 
-// ListVoices feeds the voice pickers in Settings.
+// ListVoices feeds the voice pickers: Kokoro's, Maya's and Edge's voices once they are set up, then the ElevenLabs account's.
 func ListVoices(r *http.Request) (any, error) {
+	out := freeVoices()
+	if len(out) > 0 && os.Getenv("ELEVENLABS_API_KEY") == "" {
+		return out, nil
+	}
 	raw, err := eleven("GET", "/v2/voices?page_size=100", nil)
+	if err != nil && len(out) > 0 {
+		log.Print("listing ElevenLabs voices: ", err) // offline, or a bad key: the free ones still work
+		return out, nil
+	}
 	if err != nil {
 		return nil, httpapi.Bad(err.Error())
 	}
@@ -113,7 +134,6 @@ func ListVoices(r *http.Request) (any, error) {
 		} `json:"voices"`
 	}
 	json.Unmarshal(raw, &res)
-	out := []map[string]any{}
 	for _, v := range res.Voices {
 		out = append(out, map[string]any{"id": v.ID, "name": v.Name, "language": v.Labels["language"],
 			"gender": v.Labels["gender"], "use": v.Labels["use_case"], "preview": v.Preview})

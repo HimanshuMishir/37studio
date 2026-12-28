@@ -23,8 +23,8 @@ import (
 	"github.com/Shaitrish/37studio/internal/textutil"
 )
 
-// Brand voices are ElevenLabs voices saved per brand, cloned here from a recording or picked from the account, so
-// every video for the brand can speak in them by name. The voice itself lives at ElevenLabs and is made once; the row
+// Brand voices are saved per brand, so every video for the brand can speak in them by name: ElevenLabs voices, cloned
+// here from a recording or picked from the account, and Kokoro, Maya and Edge ones. A clone lives at ElevenLabs and is made once; the row
 // keeps its id, and the brand folder keeps the recording so the editor can hear it (or clone it again on another key).
 
 func voiceDir(tenant int64, voiceID string) string {
@@ -32,7 +32,9 @@ func voiceDir(tenant int64, voiceID string) string {
 }
 
 // VoiceFor picks the voice for a brand's video in a language: the brand's default for that language, then its default
-// for any language, then the app-wide one from Settings (Bangla has its own).
+// for any language, then the app-wide one from Settings (Bangla has its own). When that one can't be used, because there
+// is no ElevenLabs key or it is a free voice for another language, a Kokoro voice that speaks the language stands in,
+// and then, with a key, the ElevenLabs voice the app starts with.
 func VoiceFor(tenant int64, lang string) string {
 	var id string
 	store.DB.QueryRow(`select voice_id from brand_voices where tenant_id=? and is_default=1 and language in (?, '')
@@ -40,20 +42,98 @@ func VoiceFor(tenant int64, lang string) string {
 	if id != "" {
 		return id
 	}
+	id = store.Setting("voice_default")
 	if lang == "bn" && store.Setting("voice_bn") != "" {
-		return store.Setting("voice_bn")
+		id = store.Setting("voice_bn")
 	}
-	return store.Setting("voice_default")
+	if speaks := freeVoiceLanguage(id); speaks != "" {
+		if speaks != lang {
+			var local, eleven string
+			if KokoroReady() {
+				local = kokoroVoiceFor(lang)
+			}
+			if os.Getenv("ELEVENLABS_API_KEY") != "" {
+				eleven = store.SettingDefault("voice_default")
+			}
+			return cmp.Or(local, eleven)
+		}
+	} else if os.Getenv("ELEVENLABS_API_KEY") == "" && KokoroReady() {
+		return cmp.Or(kokoroVoiceFor(lang), id)
+	}
+	return id
+}
+
+// freeVoiceLanguage is the one language a Kokoro, Maya or Edge voice speaks, or "" for any other voice.
+func freeVoiceLanguage(id string) string {
+	if IsKokoroVoice(id) {
+		return kokoroLanguages[id[0]]
+	}
+	if IsMayaVoice(id) {
+		return "hi"
+	}
+	if IsEdgeVoice(id) {
+		lang, _, _ := strings.Cut(id, "-")
+		return lang
+	}
+	return ""
 }
 
 var elevenID = regexp.MustCompile(`^[A-Za-z0-9]{20}$`)
 
-// ResolveVoice turns what the agent or editor asked for into an ElevenLabs voice id: one of the brand's voices by name
-// (any case), or an ElevenLabs id as is. Empty means the brand's default for the language.
+// freeVoices are the voices of the free engines that are ready on this computer.
+func freeVoices() []map[string]any {
+	out := []map[string]any{}
+	if KokoroReady() {
+		out = listKokoroVoices()
+	}
+	if MayaReady() {
+		out = append(out, listMayaVoices()...)
+	}
+	if EdgeReady() {
+		out = append(out, listEdgeVoices()...)
+	}
+	return out
+}
+
+// plainName is a free voice's name without its engine: Swara, not Swara (Edge).
+func plainName(v map[string]any) string {
+	name, _, _ := strings.Cut(store.Str(v["name"]), " (")
+	return name
+}
+
+// FreeVoiceNames lists the free voices that are ready, by language, for the agent; "" when there are none.
+func FreeVoiceNames() string {
+	var langs []string
+	names := map[string][]string{}
+	for _, v := range freeVoices() {
+		lang := store.Str(v["language"])
+		if names[lang] == nil {
+			langs = append(langs, lang)
+		}
+		names[lang] = append(names[lang], plainName(v))
+	}
+	for i, lang := range langs {
+		langs[i] = lang + ": " + strings.Join(names[lang], ", ")
+	}
+	return strings.Join(langs, "; ")
+}
+
+// ResolveVoice turns what the agent or editor asked for into a voice id: one of the brand's voices by name (any case),
+// a ready free voice by name, or an ElevenLabs, Kokoro, Maya or Edge id as is. Empty means the brand's default for the
+// language.
 func ResolveVoice(tenant int64, lang, want string) (string, error) {
 	want = strings.TrimSpace(want)
 	if want == "" {
-		return VoiceFor(tenant, lang), nil
+		id := VoiceFor(tenant, lang)
+		if freeVoiceLanguage(id) == "" && os.Getenv("ELEVENLABS_API_KEY") == "" {
+			// Maya and Edge are only used once picked, so say that rather than ask for a key.
+			for _, v := range freeVoices() {
+				if v["language"] == lang {
+					return "", fmt.Errorf("no voice is picked for this language: pick one, like %s, in Settings → AI services → Voices", v["name"])
+				}
+			}
+		}
+		return id, nil
 	}
 	var id string
 	store.DB.QueryRow("select voice_id from brand_voices where tenant_id=? and (lower(name)=lower(?) or voice_id=?) order by is_default desc limit 1",
@@ -61,8 +141,16 @@ func ResolveVoice(tenant int64, lang, want string) (string, error) {
 	if id != "" {
 		return id, nil
 	}
-	if elevenID.MatchString(want) {
+	if elevenID.MatchString(want) || freeVoiceLanguage(want) != "" {
 		return want, nil
+	}
+	for _, v := range freeVoices() { // some names speak several languages: this video's wins
+		if strings.EqualFold(plainName(v), want) && (id == "" || v["language"] == lang) {
+			id = store.Str(v["id"])
+		}
+	}
+	if id != "" {
+		return id, nil
 	}
 	var names []string
 	rows, _ := store.Rows("select name from brand_voices where tenant_id=? order by name", tenant)
@@ -84,7 +172,8 @@ func ListBrandVoices(r *http.Request) (any, error) {
 	return vs, err
 }
 
-// AddBrandVoice saves a voice already in the ElevenLabs account (premade, from their library, or cloned there) to a brand.
+// AddBrandVoice saves a voice to a brand: one already in the ElevenLabs account (premade, from their library, or cloned
+// there), or a Kokoro, Maya or Edge voice.
 func AddBrandVoice(r *http.Request) (any, error) {
 	b, err := httpapi.Body(r)
 	if err != nil {
@@ -92,7 +181,29 @@ func AddBrandVoice(r *http.Request) (any, error) {
 	}
 	tenant, voiceID := httpapi.PathID(r), strings.TrimSpace(store.Str(b["voice_id"]))
 	if voiceID == "" {
-		return nil, httpapi.Bad("pick an ElevenLabs voice")
+		return nil, httpapi.Bad("pick a voice")
+	}
+	if IsKokoroVoice(voiceID) {
+		if !KokoroReady() {
+			return nil, httpapi.Bad("Kokoro isn't set up on this computer: set it up in Settings → AI services first")
+		}
+		b["name"] = cmp.Or(strings.TrimSpace(store.Str(b["name"])), strings.ToUpper(voiceID[3:4])+voiceID[4:])
+	}
+	if IsMayaVoice(voiceID) {
+		if !MayaReady() {
+			return nil, httpapi.Bad("Maya isn't set up on this computer: set it up in Settings → AI services first")
+		}
+		b["name"] = cmp.Or(strings.TrimSpace(store.Str(b["name"])), mayaName(voiceID))
+	}
+	if IsEdgeVoice(voiceID) {
+		if !EdgeReady() {
+			return nil, httpapi.Bad("Edge voices are off: turn them on in Settings → AI services first")
+		}
+		b["name"] = cmp.Or(strings.TrimSpace(store.Str(b["name"])), edgeName(voiceID))
+	}
+	if speaks := freeVoiceLanguage(voiceID); speaks != "" {
+		b["language"] = speaks
+		return saveBrandVoice(tenant, voiceID, false, b)
 	}
 	raw, err := eleven("GET", "/v1/voices/"+voiceID, nil)
 	if err != nil {
@@ -227,6 +338,11 @@ func updateBrandVoice(id int64, b map[string]any) (any, error) {
 	if n, ok := b["name"]; ok && strings.TrimSpace(store.Str(n)) == "" {
 		return nil, httpapi.Bad("give the voice a name")
 	}
+	var voiceID string
+	store.DB.QueryRow("select voice_id from brand_voices where id=?", id).Scan(&voiceID)
+	if speaks := freeVoiceLanguage(voiceID); speaks != "" {
+		b["language"] = speaks // it can't speak any other, so it must not become the default for one
+	}
 	if _, err := store.Save("brand_voices", voiceCols, id, b); err != nil {
 		return nil, err
 	}
@@ -288,6 +404,9 @@ func DeleteVoices(ids []string) {
 func Revoice(pid, tenant int64, in, voice, out string) error {
 	if voice == "" {
 		return fmt.Errorf("no voice to change to: name one of the brand's voices")
+	}
+	if freeVoiceLanguage(voice) != "" {
+		return fmt.Errorf("Kokoro, Maya and Edge voices can't re-speak a recording: make the voiceover again with gen voice, or name an ElevenLabs voice")
 	}
 	f, err := os.Open(in)
 	if err != nil {

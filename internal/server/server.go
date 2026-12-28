@@ -268,6 +268,10 @@ func getMeta(r *http.Request) (any, error) {
 			"python":       python,
 			"gemini":       os.Getenv("GEMINI_API_KEY") != "",
 			"eleven":       os.Getenv("ELEVENLABS_API_KEY") != "",
+			"kokoro":       gen.KokoroReady(),
+			"maya":         gen.MayaReady(),
+			"maya_runs":    gen.MayaRuns(), // Apple Silicon only: elsewhere Settings doesn't offer it
+			"edge":         gen.EdgeReady(),
 			"anthropic":    os.Getenv("ANTHROPIC_API_KEY") != "" || os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") != "",
 			"codex":        agent.CodexReady(),
 			"claude_login": keys.ClaudeLoggedIn(),

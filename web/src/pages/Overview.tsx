@@ -71,7 +71,7 @@ export default function Overview() {
     tool("python", meta.env.python, "Python 3, for transcription and YouTube or Drive imports"),
   ] : [];
   // Optional keys aren't setup to finish: once everything needed works, they are one quiet line, not a warning card.
-  const extras = meta ? [!meta.env.gemini && "Gemini for images and video clips", !meta.env.eleven && "ElevenLabs for voiceover and music"].filter(Boolean) : [];
+  const extras = meta ? [!meta.env.gemini && "Gemini for images and video clips", !meta.env.eleven && (meta.env.kokoro || meta.env.maya || meta.env.edge ? "ElevenLabs for music and sound effects" : "ElevenLabs for voiceover and music")].filter(Boolean) : [];
 
   return (
     <div className="page">

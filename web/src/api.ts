@@ -65,7 +65,7 @@ export interface Campaign {
   projects?: Project[]; cost?: number;
 }
 export interface Voice { id: string; name: string; language?: string; gender?: string; use?: string; preview?: string }
-/** A voice saved to a brand (voices.go): cloned here from a recording, or picked from the ElevenLabs account. language "" = any. */
+/** A voice saved to a brand (voices.go): cloned here from a recording, or picked from the ElevenLabs account or Kokoro. language "" = any. */
 export interface BrandVoice {
   id: number; tenant_id: number; name: string; voice_id: string; language: string; notes: string; is_default: number; cloned: number;
   created_at: string; samples: FileInfo[];
