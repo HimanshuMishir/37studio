@@ -11,8 +11,8 @@ import (
 )
 
 // Maya-2-Native speaks natural Hindi on this computer: free, no key, and the script stays here. It runs on Apple's MLX,
-// so only on Apple Silicon Macs, and not in Docker there. It is far bigger than Kokoro (3.3 GB, loaded into memory for
-// every voiceover), so VoiceFor never falls back to it: it has to be picked.
+// so only on Apple Silicon Macs, and not in Docker there. It is far bigger than Kokoro (about 2.5 GB of memory for every
+// voiceover, after maya.py slims it down), so it has to be set up; from then on its first voice is the one for Hindi.
 
 //go:embed maya.py
 var mayaScript string

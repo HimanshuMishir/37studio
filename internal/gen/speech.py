@@ -6,6 +6,7 @@ sentence's start and end in seconds.
 import json
 import os
 import re
+import socket
 import sys
 import wave
 
@@ -51,19 +52,42 @@ def sentences(text):
     return out
 
 
-def main(load, pad):
-    """load(voice) answers with a function that speaks one sentence, as samples or None. pad: seconds kept around each."""
+TAG = r"\[[a-z ]+\]"  # a delivery tag, like [excited]
+
+
+def join_short(pieces, shortest):
+    """Puts a sentence of under `shortest` letters together with the next one, or the last with the one before it."""
+    out, held = [], ""
+    for piece in pieces:
+        piece = (held + " " + piece).strip()
+        held = piece if len(re.sub(TAG, "", piece).strip()) < shortest else ""
+        if not held:
+            out.append(piece)
+    if held and out and len(out[-1]) + len(held) < LONGEST:
+        out[-1] += " " + held
+    elif held:
+        out.append(held)
+    return out
+
+
+def main(load, pad, shortest=0):
+    """load(voice) answers with a function that speaks one sentence, as samples or None. pad: seconds kept around each.
+    shortest: letters under which a sentence is spoken together with its neighbour, for a model that garbles short ones."""
     # Only the answer goes to stdout. The libraries print there, and so does the pip that fetches Kokoro's English word
     # list on first use, so the descriptor itself has to move, not just sys.stdout.
     answer = os.fdopen(os.dup(1), "w")
     os.dup2(2, 1)
     req = json.loads(sys.stdin.buffer.read())
 
+    # Model downloads try IPv4 first: where IPv6 is offered but doesn't work, Python waits minutes on each address.
+    lookup = socket.getaddrinfo
+    socket.getaddrinfo = lambda *a, **k: sorted(lookup(*a, **k), key=lambda found: found[0] != socket.AF_INET)
+
     import numpy as np
 
     say = load(req["voice"])
     audio, segments, at = [], [], 0
-    for text in sentences(req["text"]):
+    for text in join_short(sentences(req["text"]), shortest):
         spoken = say(text)
         if spoken is None:
             continue
@@ -73,7 +97,7 @@ def main(load, pad):
             continue
         keep = int(RATE * pad)
         spoken = spoken[max(0, loud[0] - keep):loud[-1] + 1 + keep]
-        caption = " ".join(re.sub(r"\[[a-z ]+\]", " ", text).split())  # without delivery tags like [excited]
+        caption = " ".join(re.sub(TAG, " ", text).split())  # without delivery tags like [excited]
         segments.append({"start": round(at / RATE, 3), "end": round((at + spoken.size) / RATE, 3), "text": caption})
         audio.append(spoken)
         at += spoken.size

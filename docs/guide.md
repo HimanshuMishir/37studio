@@ -302,16 +302,16 @@ Kokoro speaks voiceovers on your own computer: no key, no cost, and your scripts
 
 - Click **Set up Kokoro** in **Settings → AI services**. It's a one-time download of about 1.5 GB and takes a few minutes. Outside Docker it needs Python 3.10, 3.11 or 3.12.
 - It speaks English, Spanish, French, Hindi, Italian and Portuguese. Other languages, cloned voices, sound effects and music need ElevenLabs.
-- Without an ElevenLabs key, videos in those languages use Kokoro by themselves. With a key, pick a Kokoro voice in **Settings → AI services → Voices** or for one brand.
+- Without an ElevenLabs key, videos in those languages use Kokoro by themselves (Hindi ones use Maya, if it's set up). With a key, pick a Kokoro voice in **Settings → AI services → Voices** or for one brand.
 
 ### Natural Hindi with Maya
 
 Maya speaks more natural Hindi than Kokoro, on Macs with Apple Silicon: no key, no cost, and your scripts stay there. It doesn't run in Docker.
 
-- Click **Set up Maya** in **Settings → AI services**. It's a one-time download of about 4 GB and needs Python 3.11, 3.12 or 3.13.
+- Click **Set up Maya** in **Settings → AI services**. It's a one-time download of about 4 GB, keeps about 3.5 GB on disk, and needs Python 3.11, 3.12 or 3.13.
 - It has four Hindi voices: Ritvik, Ishwari, Vrinda and Nivedita.
-- They're used only where you pick one: in **Settings → AI services → Voices**, for a brand, or by name in chat.
-- It needs about 4 GB of free memory. A Mac with 8 GB may not manage it: close other apps first, or use Kokoro or Edge voices there.
+- Once it's set up, Hindi videos use Ritvik by themselves if you have no ElevenLabs key. Pick another voice in **Settings → AI services → Voices**, for a brand, or by name in chat.
+- It uses about 2.5 GB of memory while it speaks, so it also runs on a Mac with 8 GB, at about the speed of the speech itself on an M2. If it's slow, close other apps.
 - For more feeling, start a sentence with a tag like `[excited]`, `[sad]` or `[laughs]`. It doesn't always follow them.
 
 ### Edge voices

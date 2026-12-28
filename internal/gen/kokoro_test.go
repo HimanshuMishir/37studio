@@ -15,10 +15,22 @@ import (
 	"github.com/Shaitrish/37studio/internal/store"
 )
 
+// noInstalls hides the voice engines set up on this computer, so a test sees only the ones it sets.
+func noInstalls(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{"HOME", "XDG_CACHE_HOME", "LocalAppData"} {
+		t.Setenv(k, t.TempDir())
+	}
+	for _, k := range []string{"STUDIO37_KOKORO_PYTHON", "STUDIO37_MAYA_PYTHON"} {
+		t.Setenv(k, "")
+	}
+}
+
 // Without an ElevenLabs key, Kokoro stands in where it speaks the language; a voice picked in Settings always wins.
 func TestKokoroVoiceFor(t *testing.T) {
 	config.DataDir = t.TempDir()
 	store.Open()
+	noInstalls(t)
 	t.Setenv("ELEVENLABS_API_KEY", "")
 	t.Setenv("STUDIO37_KOKORO_PYTHON", "python3")
 	eleven := store.Setting("voice_default")
@@ -52,6 +64,7 @@ func TestKokoroVoice(t *testing.T) {
 	dir := t.TempDir()
 	config.DataDir = dir
 	store.Open()
+	noInstalls(t)
 	store.DB.Exec("insert into tenants(id, name) values(1, 'Course37')")
 	os.WriteFile(filepath.Join(dir, "silence.wav"), wav(), 0o644)
 	fake := filepath.Join(dir, "python")
@@ -125,10 +138,10 @@ func TestKokoroSentences(t *testing.T) {
 // An environment counts as set up only once Kokoro has spoken in it: a package that installs can still not work.
 func TestKokoroReady(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("STUDIO37_KOKORO_PYTHON", "")
 	for _, k := range []string{"HOME", "XDG_CACHE_HOME", "LocalAppData"} { // where each system's cache folder comes from
 		t.Setenv(k, home)
 	}
+	t.Setenv("STUDIO37_KOKORO_PYTHON", "")
 	venv := kokoroVenv()
 	os.MkdirAll(filepath.Dir(venvPython(venv)), 0o755)
 	os.WriteFile(venvPython(venv), nil, 0o755)

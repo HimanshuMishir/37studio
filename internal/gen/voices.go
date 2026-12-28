@@ -33,8 +33,8 @@ func voiceDir(tenant int64, voiceID string) string {
 
 // VoiceFor picks the voice for a brand's video in a language: the brand's default for that language, then its default
 // for any language, then the app-wide one from Settings (Bangla has its own). When that one can't be used, because there
-// is no ElevenLabs key or it is a free voice for another language, a Kokoro voice that speaks the language stands in,
-// and then, with a key, the ElevenLabs voice the app starts with.
+// is no ElevenLabs key or it is a free voice for another language, a Maya or Kokoro voice that speaks the language stands
+// in, and then, with a key, the ElevenLabs voice the app starts with.
 func VoiceFor(tenant int64, lang string) string {
 	var id string
 	store.DB.QueryRow(`select voice_id from brand_voices where tenant_id=? and is_default=1 and language in (?, '')
@@ -48,19 +48,28 @@ func VoiceFor(tenant int64, lang string) string {
 	}
 	if speaks := freeVoiceLanguage(id); speaks != "" {
 		if speaks != lang {
-			var local, eleven string
-			if KokoroReady() {
-				local = kokoroVoiceFor(lang)
-			}
+			var eleven string
 			if os.Getenv("ELEVENLABS_API_KEY") != "" {
 				eleven = store.SettingDefault("voice_default")
 			}
-			return cmp.Or(local, eleven)
+			return cmp.Or(localVoiceFor(lang), eleven)
 		}
-	} else if os.Getenv("ELEVENLABS_API_KEY") == "" && KokoroReady() {
-		return cmp.Or(kokoroVoiceFor(lang), id)
+	} else if os.Getenv("ELEVENLABS_API_KEY") == "" {
+		return cmp.Or(localVoiceFor(lang), id)
 	}
 	return id
+}
+
+// localVoiceFor is the voice set up on this computer that speaks a language when nobody picked one: Maya's for Hindi,
+// the more natural of the two, else Kokoro's. "" when none does. Edge voices go online, so they always have to be picked.
+func localVoiceFor(lang string) string {
+	if lang == "hi" && MayaReady() {
+		return mayaVoices[0].id
+	}
+	if KokoroReady() {
+		return kokoroVoiceFor(lang)
+	}
+	return ""
 }
 
 // freeVoiceLanguage is the one language a Kokoro, Maya or Edge voice speaks, or "" for any other voice.
@@ -126,7 +135,7 @@ func ResolveVoice(tenant int64, lang, want string) (string, error) {
 	if want == "" {
 		id := VoiceFor(tenant, lang)
 		if freeVoiceLanguage(id) == "" && os.Getenv("ELEVENLABS_API_KEY") == "" {
-			// Maya and Edge are only used once picked, so say that rather than ask for a key.
+			// Edge is only used once picked, so say that rather than ask for a key.
 			for _, v := range freeVoices() {
 				if v["language"] == lang {
 					return "", fmt.Errorf("no voice is picked for this language: pick one, like %s, in Settings → AI services → Voices", v["name"])
