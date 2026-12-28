@@ -6,6 +6,7 @@ import {
 import { api, bytes, connectGuideURL, desktop, donateURL, fail, languageName, makerURL, Meta, money, repoURL, setDisplay, toast, useApi, Voice } from "../api";
 import { Field, HelpButton, Seg } from "../ui";
 import { Brand, BrandId } from "../brands";
+import { freeEngine } from "./Voices";
 
 interface KeyInfo { name: string; label: string; hint: string; set: boolean; last4?: string; source: "" | "app" | "env" }
 
@@ -150,7 +151,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
   const { data, setData } = useApi<Record<string, string>>("/settings");
   const { data: meta, reload: reloadMeta } = useApi<Meta>("/meta");
   const { data: keys, setData: setKeys } = useApi<KeyInfo[]>("/keys");
-  const { data: voices, error: voiceErr } = useApi<Voice[]>(meta?.env.eleven || meta?.env.kokoro || meta?.env.maya || meta?.env.edge ? "/voices" : null);
+  const { data: voices, error: voiceErr, reload: reloadVoices } = useApi<Voice[]>(meta?.env.eleven || meta?.env.kokoro || meta?.env.maya || meta?.env.edge ? "/voices" : null);
   const tab = tabs.some((t) => t.id === tabParam) ? tabParam! : "start";
   const setTab = (t: string) => { location.hash = `#/settings/${t}`; };
   const [s, setS] = useState<Record<string, string>>({});
@@ -171,7 +172,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
     return (
       <div className="row">
         <select className="select" value={s[k] ?? ""} onChange={(e) => setS({ ...s, [k]: e.target.value })}>
-          {!cur && <option value={s[k]}>{meta?.env.eleven ? s[k] || "Pick a voice" : meta?.env.kokoro ? "Automatic: Kokoro, by language" : "Pick a voice"}</option>}
+          {!cur && <option value={s[k]}>{freeEngine({ voice_id: s[k] ?? "" }) ? `${s[k]} (${freeEngine({ voice_id: s[k] })} is off: pick another)` : meta?.env.eleven ? s[k] || "Pick a voice" : meta?.env.kokoro ? "Automatic: Kokoro, by language" : "Pick a voice"}</option>}
           {list.map((v) => <option key={v.id} value={v.id}>{v.name} · {languageName(v.language ?? "?")}{v.gender ? `, ${v.gender}` : ""}</option>)}
         </select>
         {cur?.preview && <button className="btn icon" type="button" title="Play a sample" aria-label={`Play ${cur.name}`} onClick={() => new Audio(cur.preview).play()}>▶</button>}
@@ -214,6 +215,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
     try { await api("/tools/kokoro", { body: {} }); toast("Kokoro is ready: its voices are in the voice menus"); } catch (e) { fail(e); }
     setAddingKokoro(false);
     reloadMeta();
+    reloadVoices();
   }
   const [addingMaya, setAddingMaya] = useState(false);
   async function setUpMaya() {
@@ -222,6 +224,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
     try { await api("/tools/maya", { body: {} }); toast("Maya is ready: its Hindi voices are in the voice menus"); } catch (e) { fail(e); }
     setAddingMaya(false);
     reloadMeta();
+    reloadVoices();
   }
   const [addingEdge, setAddingEdge] = useState(false);
   async function switchEdge(on: boolean) {
@@ -233,6 +236,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
     } catch (e) { fail(e); }
     setAddingEdge(false);
     reloadMeta();
+    reloadVoices();
   }
   const local = (usd: number) => money(usd * (Number(s.fx_rate) || 1), s.currency || "USD"); // live preview before saving
   const card = (p: Provider, extra?: React.ReactNode, advanced?: React.ReactNode) =>

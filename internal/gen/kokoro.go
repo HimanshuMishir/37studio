@@ -169,6 +169,15 @@ func pythonBetween(engine string, lo, hi int) (string, error) {
 			return p, nil
 		}
 	}
+	// Python's Windows installer adds no python3.12: its launcher finds the versions that aren't first on PATH.
+	if runtime.GOOS == "windows" {
+		for v := hi; v >= lo; v-- {
+			out, err := proc.Command("py", fmt.Sprintf("-3.%d", v), "-c", "import sys; print(sys.executable)").Output()
+			if p := strings.TrimSpace(string(out)); err == nil && p != "" {
+				return p, nil
+			}
+		}
+	}
 	return "", fmt.Errorf("%s needs Python 3.%d to 3.%d, and none is installed here: install Python 3.12, then try again", engine, lo, hi)
 }
 

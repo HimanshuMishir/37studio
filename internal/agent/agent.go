@@ -22,6 +22,7 @@ import (
 
 	"github.com/Shaitrish/37studio/internal/config"
 	"github.com/Shaitrish/37studio/internal/files"
+	"github.com/Shaitrish/37studio/internal/gen"
 	"github.com/Shaitrish/37studio/internal/httpapi"
 	"github.com/Shaitrish/37studio/internal/integrations"
 	"github.com/Shaitrish/37studio/internal/keys"
@@ -197,7 +198,7 @@ The editor can open comp/ in HyperFrames Studio, the timeline editor, and move, 
 ## Paid AI media (billed per use, so only when footage and brand assets can't do the job; say what you generated)
 37studio gen image --prompt "..." --out comp/assets/name.png [--aspect 16:9] [--size 2K] [--ref path ...]
 37studio gen video --prompt "..." --out work/name.mp4 [--aspect 9:16] [--image first-frame.png]
-37studio gen voice --prompt "the exact script to speak" --out comp/assets/vo.mp3 [--voice "<brand voice name>"]   (ElevenLabs, or the free Kokoro, Maya and Edge voices; without --voice it uses the brand's default voice for the video's language; write the script in that language. Maya voices, Hindi only, take a delivery tag at the start of a sentence, like [excited], [sad] or [laughs]: use few, and never with another voice, which reads them out. The free voices also write <out>.segments.json with each sentence's start and end in seconds: time captions to it)
+37studio gen voice --prompt "the exact script to speak" --out comp/assets/vo.mp3 [--voice "<brand voice name>"]   (ElevenLabs, or the free Kokoro, Maya and Edge voices; without --voice it uses the brand's default voice for the video's language; write the script in that language. Maya voices, Hindi only, take a delivery tag at the start of a sentence, like [excited], [sad] or [laughs]: use few, and never with another voice, which reads them out. The free voices also write <out>.segments.json with each sentence's start and end in seconds: time captions to it. Kokoro and Maya can take minutes: give the Bash call a 600000 ms timeout)
 37studio gen revoice --audio comp/assets/vo.mp3 --voice "<brand voice name>" --out comp/assets/vo.mp3   (ElevenLabs voice changer: the same recording spoken by another voice, with the same words and timing)
 37studio gen sfx --prompt "soft whoosh transition" --seconds 1.5 --out comp/assets/whoosh.mp3   (ElevenLabs sound effects)
 37studio gen music --prompt "upbeat lo-fi bed, no vocals, 90 bpm" --seconds 30 --out comp/assets/music.mp3   (ElevenLabs music, 3 s minimum)
@@ -291,6 +292,14 @@ func performanceText(tenant int64) string {
 
 // voicesText lists the brand's saved voices, which the agent passes to gen voice and gen revoice by name.
 func voicesText(tenant int64) string {
+	s := savedVoicesText(tenant)
+	if free := gen.FreeVoiceNames(); free != "" {
+		s += "\n  Free voices, also by name, when the editor asks for one (each speaks one language): " + free
+	}
+	return s
+}
+
+func savedVoicesText(tenant int64) string {
 	vs, _ := store.Rows("select name, language, notes, is_default from brand_voices where tenant_id=? order by is_default desc, name", tenant)
 	if len(vs) == 0 {
 		return "none saved for this brand, so voiceovers use the app's default voice. The editor can clone a voice from a recording, or add an existing one, on the brand's Voices tab."

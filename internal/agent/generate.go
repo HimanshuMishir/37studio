@@ -190,7 +190,9 @@ func GenCLI(args []string) int {
 	}
 	os.MkdirAll(filepath.Dir(*out), 0o755)
 	o := genOpts{prompt: *prompt, aspect: *aspect, size: *size, image: *image, refs: refs, seconds: *seconds, voice: *voice, audio: *audio}
-	if msg := overMediaLimit(pid, args[0], mediaEstimate(args[0], o)); msg != "" && !*approved {
+	est := mediaEstimate(args[0], o)
+	free := args[0] == "voice" && est == 0 // Kokoro, Maya and Edge: nothing to ask the editor about
+	if msg := overMediaLimit(pid, args[0], est); msg != "" && !*approved && !free {
 		fmt.Fprintln(os.Stderr, msg)
 		return 3
 	}

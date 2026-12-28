@@ -11,6 +11,12 @@ def load(voice):
     pipeline = KPipeline(lang_code=voice[0], repo_id="hexgrad/Kokoro-82M")
 
     def say(text):
+        words = text.split()
+        # Outside English, Kokoro drops whatever goes past 510 phonemes: speak a longer piece in halves.
+        if voice[0] not in "ab" and len(words) > 1 and len(pipeline.g2p(text)[0]) > 510:
+            half = len(words) // 2
+            parts = [p for p in (say(" ".join(words[:half])), say(" ".join(words[half:]))) if p is not None]
+            return np.concatenate(parts) if parts else None
         parts = [r.audio.detach().cpu().numpy() for r in pipeline(text, voice=voice, split_pattern=None) if r.audio is not None]
         return np.concatenate(parts) if parts else None
 

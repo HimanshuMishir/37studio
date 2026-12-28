@@ -4,7 +4,7 @@ import { api, BrandVoice, bytes, fail, languageName, languages, Meta, Tenant, to
 import { DropZone, Empty, Field, Modal, Progress } from "../ui";
 
 /** The free engine a voice comes from (kokoro.go, maya.go, edge.go), if it isn't an ElevenLabs one. */
-const freeEngine = (v: Pick<BrandVoice, "voice_id">) => (/^[a-z][fm]_/.test(v.voice_id) ? "Kokoro" : /^maya_/.test(v.voice_id) ? "Maya" : /Neural$/.test(v.voice_id) ? "Edge" : "");
+export const freeEngine = (v: Pick<BrandVoice, "voice_id">) => (/^[a-z][fm]_/.test(v.voice_id) ? "Kokoro" : /^maya_/.test(v.voice_id) ? "Maya" : /Neural$/.test(v.voice_id) ? "Edge" : "");
 
 const spoken = (v: Pick<BrandVoice, "language">) => (v.language ? languageName(v.language) : "Any language");
 
@@ -128,7 +128,7 @@ function VoiceModal({ tenant, mode, onClose, onSaved }: { tenant: Tenant; mode: 
         </Field>
         <div className="grid cols-2">
           <Field label="Speaks">
-            <select className="select" value={language} onChange={(e) => setLanguage(e.target.value)}>
+            <select className="select" value={language} disabled={!!freeEngine({ voice_id: editing ? editing.voice_id : voiceId })} onChange={(e) => setLanguage(e.target.value)}>
               <option value="">Any language</option>
               {languages.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
             </select>

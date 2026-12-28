@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 
@@ -73,6 +74,7 @@ func Voice(pid, tenant int64, text, voice, out string) error {
 	if err := os.WriteFile(out, audio, 0o644); err != nil {
 		return err
 	}
+	os.Remove(out + ".segments.json") // a free voice's timings, if it spoke this file before
 	chars := float64(len([]rune(text)))
 	costs.Record("elevenlabs", pid, tenant, "voice "+store.Setting("voice_model"), chars, chars/1000*store.SettingF("voice_price_per_1k"), out)
 	return nil
@@ -111,20 +113,15 @@ func Music(pid, tenant int64, prompt string, seconds float64, out string) error 
 
 // ListVoices feeds the voice pickers: Kokoro's, Maya's and Edge's voices once they are set up, then the ElevenLabs account's.
 func ListVoices(r *http.Request) (any, error) {
-	out := []map[string]any{}
-	if KokoroReady() {
-		out = listKokoroVoices()
-	}
-	if MayaReady() {
-		out = append(out, listMayaVoices()...)
-	}
-	if EdgeReady() {
-		out = append(out, listEdgeVoices()...)
-	}
+	out := freeVoices()
 	if len(out) > 0 && os.Getenv("ELEVENLABS_API_KEY") == "" {
 		return out, nil
 	}
 	raw, err := eleven("GET", "/v2/voices?page_size=100", nil)
+	if err != nil && len(out) > 0 {
+		log.Print("listing ElevenLabs voices: ", err) // offline, or a bad key: the free ones still work
+		return out, nil
+	}
 	if err != nil {
 		return nil, httpapi.Bad(err.Error())
 	}

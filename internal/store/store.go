@@ -357,6 +357,9 @@ func Num(v any) float64 {
 	return 0
 }
 
+// SettingDefault is what a setting starts as, whatever it was changed to since.
+func SettingDefault(k string) string { return settingDefaults[k] }
+
 var settingDefaults = map[string]string{
 	"run_budget_usd":        "25",
 	"image_model":           "gemini-nano-banana-2.1",
