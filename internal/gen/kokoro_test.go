@@ -108,7 +108,7 @@ func TestKokoroSentences(t *testing.T) {
 		t.Skip("needs python3")
 	}
 	text := "Ask Dr. Smith. 1. Open it! यह पहला है। यह दूसरा है।\n\nNo stop here\n\n" + strings.Repeat("word ", 100)
-	cmd := exec.Command(py, "-c", "import json, sys, kokoro\nprint(json.dumps(kokoro.sentences(sys.argv[1])))", text)
+	cmd := exec.Command(py, "-c", "import json, sys, speech\nprint(json.dumps(speech.sentences(sys.argv[1])))", text)
 	cmd.Env = append(os.Environ(), "PYTHONPATH=.", "PYTHONDONTWRITEBYTECODE=1")
 	raw, err := cmd.Output()
 	if err != nil {
@@ -135,7 +135,7 @@ func TestKokoroReady(t *testing.T) {
 	if KokoroReady() {
 		t.Error("ready before it has spoken")
 	}
-	os.WriteFile(filepath.Join(venv, kokoroSpoke), nil, 0o644)
+	os.WriteFile(filepath.Join(venv, voiceSpoke), nil, 0o644)
 	if !KokoroReady() {
 		t.Error("not ready after it has spoken")
 	}

@@ -26,6 +26,11 @@ import (
 //go:embed kokoro.py
 var kokoroScript string
 
+// speechScript is the part every local voice shares; an engine's own script runs after it.
+//
+//go:embed speech.py
+var speechScript string
+
 // PyTorch is pinned with it: 2.16 removed torch.jit.script, which one of Kokoro's dependencies still calls. To bump
 // either, set Kokoro up from scratch (delete 37studio/kokoro in the user cache) and make a voiceover.
 const kokoroPackage, torchPackage = "kokoro==0.9.4", "torch==2.15.0"
@@ -65,20 +70,33 @@ func cacheVenv(name string) string {
 	return filepath.Join(cache, "37studio", name)
 }
 
-// kokoroSpoke is a file SetUpKokoro leaves in the environment once Kokoro has spoken there, so an install that stopped
+// voiceSpoke is a file proveVoice leaves in an engine's environment once it has spoken there, so an install that stopped
 // halfway, or doesn't work, never counts as set up.
-const kokoroSpoke = "37studio-ready"
+const voiceSpoke = "37studio-ready"
 
 // kokoroPython is the Python that has Kokoro, or "" before it is set up.
-func kokoroPython() string {
-	if p := config.Env("STUDIO37_KOKORO_PYTHON", ""); p != "" {
+func kokoroPython() string { return readyPython("STUDIO37_KOKORO_PYTHON", "kokoro") }
+
+// readyPython is the Python of a local voice engine that has spoken, or the one its setting names, or "".
+func readyPython(setting, name string) string {
+	if p := config.Env(setting, ""); p != "" {
 		return p
 	}
-	venv := kokoroVenv()
-	if _, err := os.Stat(filepath.Join(venv, kokoroSpoke)); venv == "" || err != nil {
+	venv := cacheVenv(name)
+	if _, err := os.Stat(filepath.Join(venv, voiceSpoke)); venv == "" || err != nil {
 		return ""
 	}
 	return venvPython(venv)
+}
+
+// proveVoice has a freshly installed engine speak a word, and only then marks its environment as set up.
+func proveVoice(venv string, say func(py, wav string) error) error {
+	wav := filepath.Join(venv, "ready.wav")
+	defer os.Remove(wav)
+	if err := say(venvPython(venv), wav); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(venv, voiceSpoke), nil, 0o644)
 }
 
 // venvPython is where a virtualenv keeps its Python.
@@ -102,7 +120,7 @@ func SetUpKokoro() error {
 	if KokoroReady() {
 		return nil
 	}
-	sys, err := pythonForKokoro()
+	sys, err := pythonBetween("Kokoro", 10, 12)
 	if err != nil {
 		return err
 	}
@@ -118,12 +136,10 @@ func SetUpKokoro() error {
 	if err := installPython(sys, venv, torch, []string{torchPackage, kokoroPackage}); err != nil {
 		return fmt.Errorf("setting up Kokoro failed: %w", err)
 	}
-	wav := filepath.Join(venv, "ready.wav")
-	defer os.Remove(wav)
-	if _, err := kokoroRun(venvPython(venv), "Ready.", kokoroVoices[0], wav); err != nil {
+	return proveVoice(venv, func(py, wav string) error {
+		_, err := kokoroRun(py, "Ready.", kokoroVoices[0], wav)
 		return err
-	}
-	return os.WriteFile(filepath.Join(venv, kokoroSpoke), nil, 0o644)
+	})
 }
 
 // installPython makes a virtualenv, or reuses the one there, and runs pip install in it once per list of arguments.
@@ -140,15 +156,20 @@ func installPython(sys, venv string, installs ...[]string) error {
 	return nil
 }
 
-// pythonForKokoro finds a Python that Kokoro's packages support: 3.10 to 3.12, often not the newest one here.
-func pythonForKokoro() (string, error) {
-	for _, n := range []string{"python3.12", "python3.11", "python3.10", "python3", "python"} {
+// pythonBetween finds a Python that an engine's packages support, 3.lo to 3.hi: often not the newest one here.
+func pythonBetween(engine string, lo, hi int) (string, error) {
+	names := []string{}
+	for v := hi; v >= lo; v-- {
+		names = append(names, fmt.Sprintf("python3.%d", v))
+	}
+	check := fmt.Sprintf("import sys; sys.exit(not (3, %d) <= sys.version_info[:2] <= (3, %d))", lo, hi)
+	for _, n := range append(names, "python3", "python") {
 		p, err := exec.LookPath(n)
-		if err == nil && proc.Command(p, "-c", "import sys; sys.exit(not (3, 10) <= sys.version_info[:2] <= (3, 12))").Run() == nil {
+		if err == nil && proc.Command(p, "-c", check).Run() == nil {
 			return p, nil
 		}
 	}
-	return "", errors.New("Kokoro needs Python 3.10, 3.11 or 3.12, and none is installed here: install Python 3.12, then try again")
+	return "", fmt.Errorf("%s needs Python 3.%d to 3.%d, and none is installed here: install Python 3.12, then try again", engine, lo, hi)
 }
 
 // systemPython is any Python 3 on this computer. Windows tries python first: python3 there is usually the Microsoft
@@ -170,7 +191,7 @@ type segment struct {
 }
 
 func kokoroRun(py, text, voice, wav string) ([]segment, error) {
-	return speak("Kokoro", py, kokoroScript, text, voice, wav)
+	return speak("Kokoro", py, speechScript+"\n"+kokoroScript, text, voice, wav)
 }
 
 // speak runs one of the embedded voice scripts, which write the audio to out and answer with the sentence timings.

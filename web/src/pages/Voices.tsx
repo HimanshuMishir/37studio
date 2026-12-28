@@ -3,8 +3,8 @@ import { MicrophoneIcon, PencilSimpleIcon, PlusIcon, StarIcon, TrashIcon, Warnin
 import { api, BrandVoice, bytes, fail, languageName, languages, Meta, Tenant, toast, upload, useApi, Voice } from "../api";
 import { DropZone, Empty, Field, Modal, Progress } from "../ui";
 
-/** The free engine a voice comes from (kokoro.go, edge.go), if it isn't an ElevenLabs one. */
-const freeEngine = (v: Pick<BrandVoice, "voice_id">) => (/^[a-z][fm]_/.test(v.voice_id) ? "Kokoro" : /Neural$/.test(v.voice_id) ? "Edge" : "");
+/** The free engine a voice comes from (kokoro.go, maya.go, edge.go), if it isn't an ElevenLabs one. */
+const freeEngine = (v: Pick<BrandVoice, "voice_id">) => (/^[a-z][fm]_/.test(v.voice_id) ? "Kokoro" : /^maya_/.test(v.voice_id) ? "Maya" : /Neural$/.test(v.voice_id) ? "Edge" : "");
 
 const spoken = (v: Pick<BrandVoice, "language">) => (v.language ? languageName(v.language) : "Any language");
 
@@ -22,7 +22,7 @@ export function VoicesTab({ tenant }: { tenant: Tenant }) {
   }
   return (
     <div className="stack">
-      {meta && !meta.env.eleven && !meta.env.kokoro && !meta.env.edge && (
+      {meta && !meta.env.eleven && !meta.env.kokoro && !meta.env.maya && !meta.env.edge && (
         <div className="card card-b row" style={{ background: "var(--danger-soft)", borderColor: "var(--border)" }}>
           <WarningIcon size={16} color="var(--danger)" style={{ flex: "none" }} />
           <span className="spacer small">Voices need an ElevenLabs key or the free Kokoro voices. Add either in Settings → AI services, then come back here.</span>
@@ -62,7 +62,7 @@ export function VoicesTab({ tenant }: { tenant: Tenant }) {
         )}
         <div className="card-b row wrap" style={{ borderTop: "1px solid var(--border)" }}>
           <button className="btn primary" disabled={!meta?.env.eleven} title={meta && !meta.env.eleven ? "Cloning needs an ElevenLabs key" : undefined} onClick={() => setOpen("clone")}><MicrophoneIcon size={15} /> Clone a voice</button>
-          <button className="btn" disabled={!meta?.env.eleven && !meta?.env.kokoro && !meta?.env.edge} onClick={() => setOpen("pick")}><PlusIcon size={15} /> Add a voice</button>
+          <button className="btn" disabled={!meta?.env.eleven && !meta?.env.kokoro && !meta?.env.maya && !meta?.env.edge} onClick={() => setOpen("pick")}><PlusIcon size={15} /> Add a voice</button>
         </div>
       </div>
       {open && <VoiceModal tenant={tenant} mode={open} onClose={() => setOpen(undefined)} onSaved={() => { setOpen(undefined); reload(); }} />}
@@ -103,7 +103,7 @@ function VoiceModal({ tenant, mode, onClose, onSaved }: { tenant: Tenant; mode: 
 
   const ready = editing ? !!name.trim() : mode === "pick" ? !!voiceId : !!name.trim() && samples.length > 0;
   const title = editing ? `Edit ${editing.name}` : mode === "pick" ? "Add a voice" : "Clone a voice";
-  const sub = editing ? undefined : mode === "pick" ? "Any voice in your ElevenLabs account (premade, from their voice library, or cloned there), or a free Kokoro or Edge voice if you set those up."
+  const sub = editing ? undefined : mode === "pick" ? "Any voice in your ElevenLabs account (premade, from their voice library, or cloned there), or a free Kokoro, Maya or Edge voice if you set those up."
     : "ElevenLabs makes a copy of the voice from a recording. It's made once and reused in every video.";
   return (
     <Modal help="generated-media-and-voices" title={title} sub={sub} onClose={onClose}

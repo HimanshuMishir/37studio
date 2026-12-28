@@ -150,7 +150,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
   const { data, setData } = useApi<Record<string, string>>("/settings");
   const { data: meta, reload: reloadMeta } = useApi<Meta>("/meta");
   const { data: keys, setData: setKeys } = useApi<KeyInfo[]>("/keys");
-  const { data: voices, error: voiceErr } = useApi<Voice[]>(meta?.env.eleven || meta?.env.kokoro || meta?.env.edge ? "/voices" : null);
+  const { data: voices, error: voiceErr } = useApi<Voice[]>(meta?.env.eleven || meta?.env.kokoro || meta?.env.maya || meta?.env.edge ? "/voices" : null);
   const tab = tabs.some((t) => t.id === tabParam) ? tabParam! : "start";
   const setTab = (t: string) => { location.hash = `#/settings/${t}`; };
   const [s, setS] = useState<Record<string, string>>({});
@@ -213,6 +213,14 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
     toast("Setting up Kokoro; this takes a few minutes");
     try { await api("/tools/kokoro", { body: {} }); toast("Kokoro is ready: its voices are in the voice menus"); } catch (e) { fail(e); }
     setAddingKokoro(false);
+    reloadMeta();
+  }
+  const [addingMaya, setAddingMaya] = useState(false);
+  async function setUpMaya() {
+    setAddingMaya(true);
+    toast("Setting up Maya; the download can take a while");
+    try { await api("/tools/maya", { body: {} }); toast("Maya is ready: its Hindi voices are in the voice menus"); } catch (e) { fail(e); }
+    setAddingMaya(false);
     reloadMeta();
   }
   const [addingEdge, setAddingEdge] = useState(false);
@@ -330,6 +338,12 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
                   <button className="btn sm" disabled={addingKokoro} onClick={setUpKokoro}>{addingKokoro ? "Setting up…" : "Set up Kokoro"}</button>
                 </div>
               )}
+              {meta?.env.maya_runs && !meta.env.maya && (
+                <div className="note-box small row wrap" style={{ gap: 10 }}>
+                  <span className="spacer">Maya speaks more natural Hindi than Kokoro, free on this Mac, and your scripts stay here. It's a one-time download of about 4 GB, and needs Python 3.11 to 3.13 and about 4 GB of free memory. A Mac with 8 GB may not manage it, even with other apps closed.</span>
+                  <button className="btn sm" disabled={addingMaya} onClick={setUpMaya}>{addingMaya ? "Setting up…" : "Set up Maya"}</button>
+                </div>
+              )}
               {meta && (
                 <div className="note-box small row wrap" style={{ gap: 10 }}>
                   <span className="spacer">{meta.env.edge ? "Edge voices are on. Every script spoken with one is sent to Microsoft."
@@ -337,7 +351,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
                   <button className="btn sm" disabled={addingEdge} onClick={() => switchEdge(!meta.env.edge)}>{addingEdge ? "One moment…" : meta.env.edge ? "Turn off" : "Turn on Edge voices"}</button>
                 </div>
               )}
-              {(meta?.env.eleven || meta?.env.kokoro || meta?.env.edge) && (
+              {(meta?.env.eleven || meta?.env.kokoro || meta?.env.maya || meta?.env.edge) && (
                 <Section title="Voices" sub={"For brands with no voice of their own." + (meta.env.kokoro ? " Kokoro's voices are free and run on this computer; each speaks one language, so videos in another language Kokoro knows use its voice for that one." : "")}>
                   {meta.env.eleven && <Field label="Voice for Bangla videos">{voicePicker("voice_bn", "bn")}</Field>}
                   <Field label={meta.env.eleven ? "Voice for other languages" : "Voice"}>{voicePicker("voice_default", "en")}</Field>

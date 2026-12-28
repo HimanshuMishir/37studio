@@ -131,6 +131,7 @@ From source the service is called `37studio`, and in the desktop app the command
 | fal.ai | More video models: Seedance, Kling, Veo, Wan and others |
 | ElevenLabs | Voiceover, sound effects, music and cloned voices |
 | Kokoro | Free voiceovers made on your computer, no key |
+| Maya | Free, more natural Hindi voiceovers made on your Mac (Apple Silicon only), no key |
 | Edge voices | Free Hindi and Indian English voiceovers, no key; scripts go to Microsoft |
 | Codex | Sign in with a ChatGPT plan, no API key. Runs count against your plan |
 | OpenCode, OpenAI, xAI, OpenRouter | More models for the agent. Each adds its newest models to the model menus |
@@ -303,20 +304,30 @@ Kokoro speaks voiceovers on your own computer: no key, no cost, and your scripts
 - It speaks English, Spanish, French, Hindi, Italian and Portuguese. Other languages, cloned voices, sound effects and music need ElevenLabs.
 - Without an ElevenLabs key, videos in those languages use Kokoro by themselves. With a key, pick a Kokoro voice in **Settings → AI services → Voices** or for one brand.
 
+### Natural Hindi with Maya
+
+Maya speaks more natural Hindi than Kokoro, on Macs with Apple Silicon: no key, no cost, and your scripts stay there. It doesn't run in Docker.
+
+- Click **Set up Maya** in **Settings → AI services**. It's a one-time download of about 4 GB and needs Python 3.11, 3.12 or 3.13.
+- It has three Hindi voices: Ritvik, Ishwari and Vrinda.
+- They're used only where you pick one: in **Settings → AI services → Voices**, for a brand, or by name in chat.
+- It needs about 4 GB of free memory. A Mac with 8 GB may not manage it: close other apps first, or use Kokoro or Edge voices there.
+- For more feeling, start a sentence with a tag like `[excited]`, `[sad]` or `[laughs]`. It doesn't always follow them.
+
 ### Edge voices
 
 Edge voices are Microsoft's free Hindi and Indian English voices. They're off until you click **Turn on Edge voices** in **Settings → AI services**.
 
-- Every script spoken with one is sent to Microsoft. Use Kokoro to keep scripts on your computer.
+- Every script spoken with one is sent to Microsoft. Use Kokoro or Maya to keep scripts on your computer.
 - They're used only where you pick one: in **Settings → AI services → Voices**, for a brand, or by name in chat.
 - They go through an unofficial client, so they could stop working if Microsoft changes its service.
 
 ### Brand voices
 
-On a brand's **Voices** tab (needs an ElevenLabs key, Kokoro or Edge voices):
+On a brand's **Voices** tab (needs an ElevenLabs key, Kokoro, Maya or Edge voices):
 
 - **Clone a voice** from 1–3 minutes of one person speaking clearly with no music. Audio or video files both work. Cloning needs a paid ElevenLabs plan, and you need the speaker's permission.
-- **Add a voice** from your own ElevenLabs account, or one of Kokoro's or Edge's.
+- **Add a voice** from your own ElevenLabs account, or one of Kokoro's, Maya's or Edge's.
 - Click the star to make a voice the default for its language.
 
 The agent uses the default for the video's language. Name another in chat, like "use Rahim's voice", and it can even re-speak a finished video's voiceover with the same words and timing (ElevenLabs voices only). Then press **Export** again.

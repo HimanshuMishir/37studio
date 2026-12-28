@@ -108,7 +108,7 @@ func mediaEstimate(kind string, o genOpts) float64 {
 	case "video":
 		return 8 * store.SettingF("video_price_per_sec") // ponytail: clips run about 5-10 s; the real length is billed after
 	case "voice":
-		if gen.IsKokoroVoice(o.voice) || gen.IsEdgeVoice(o.voice) {
+		if gen.IsKokoroVoice(o.voice) || gen.IsMayaVoice(o.voice) || gen.IsEdgeVoice(o.voice) {
 			return 0
 		}
 		return float64(len(o.prompt)) / 1000 * store.SettingF("voice_price_per_1k")
@@ -156,7 +156,7 @@ func GenCLI(args []string) int {
 	size := fs.String("size", "2K", "image size: 1K, 2K or 4K")
 	image := fs.String("image", "", "video only: first-frame image")
 	seconds := fs.Float64("seconds", 0, "sfx and music: length in seconds")
-	voice := fs.String("voice", "", "voice and revoice: one of the brand's voices by name, or an ElevenLabs, Kokoro or Edge voice id (default: the brand's voice for the video's language)")
+	voice := fs.String("voice", "", "voice and revoice: one of the brand's voices by name, or an ElevenLabs, Kokoro, Maya or Edge voice id (default: the brand's voice for the video's language)")
 	audio := fs.String("audio", "", "revoice only: the voiceover to speak again in --voice")
 	approved := fs.Bool("approved", false, "the editor agreed to go over the spending limit for generated media")
 	var refs multiFlag

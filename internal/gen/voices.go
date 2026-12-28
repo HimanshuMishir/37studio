@@ -24,7 +24,7 @@ import (
 )
 
 // Brand voices are saved per brand, so every video for the brand can speak in them by name: ElevenLabs voices, cloned
-// here from a recording or picked from the account, and Kokoro and Edge ones. A clone lives at ElevenLabs and is made once; the row
+// here from a recording or picked from the account, and Kokoro, Maya and Edge ones. A clone lives at ElevenLabs and is made once; the row
 // keeps its id, and the brand folder keeps the recording so the editor can hear it (or clone it again on another key).
 
 func voiceDir(tenant int64, voiceID string) string {
@@ -55,10 +55,13 @@ func VoiceFor(tenant int64, lang string) string {
 	return id
 }
 
-// freeVoiceLanguage is the one language a Kokoro or Edge voice speaks, or "" for any other voice.
+// freeVoiceLanguage is the one language a Kokoro, Maya or Edge voice speaks, or "" for any other voice.
 func freeVoiceLanguage(id string) string {
 	if IsKokoroVoice(id) {
 		return kokoroLanguages[id[0]]
+	}
+	if IsMayaVoice(id) {
+		return "hi"
 	}
 	if IsEdgeVoice(id) {
 		lang, _, _ := strings.Cut(id, "-")
@@ -70,7 +73,7 @@ func freeVoiceLanguage(id string) string {
 var elevenID = regexp.MustCompile(`^[A-Za-z0-9]{20}$`)
 
 // ResolveVoice turns what the agent or editor asked for into a voice id: one of the brand's voices by name (any case),
-// or an ElevenLabs, Kokoro or Edge id as is. Empty means the brand's default for the language.
+// or an ElevenLabs, Kokoro, Maya or Edge id as is. Empty means the brand's default for the language.
 func ResolveVoice(tenant int64, lang, want string) (string, error) {
 	want = strings.TrimSpace(want)
 	if want == "" {
@@ -106,7 +109,7 @@ func ListBrandVoices(r *http.Request) (any, error) {
 }
 
 // AddBrandVoice saves a voice to a brand: one already in the ElevenLabs account (premade, from their library, or cloned
-// there), or a Kokoro or Edge voice.
+// there), or a Kokoro, Maya or Edge voice.
 func AddBrandVoice(r *http.Request) (any, error) {
 	b, err := httpapi.Body(r)
 	if err != nil {
@@ -121,6 +124,12 @@ func AddBrandVoice(r *http.Request) (any, error) {
 			return nil, httpapi.Bad("Kokoro isn't set up on this computer: set it up in Settings → AI services first")
 		}
 		b["name"] = cmp.Or(strings.TrimSpace(store.Str(b["name"])), strings.ToUpper(voiceID[3:4])+voiceID[4:])
+	}
+	if IsMayaVoice(voiceID) {
+		if !MayaReady() {
+			return nil, httpapi.Bad("Maya isn't set up on this computer: set it up in Settings → AI services first")
+		}
+		b["name"] = cmp.Or(strings.TrimSpace(store.Str(b["name"])), mayaName(voiceID))
 	}
 	if IsEdgeVoice(voiceID) {
 		if !EdgeReady() {
@@ -330,7 +339,7 @@ func Revoice(pid, tenant int64, in, voice, out string) error {
 		return fmt.Errorf("no voice to change to: name one of the brand's voices")
 	}
 	if freeVoiceLanguage(voice) != "" {
-		return fmt.Errorf("Kokoro and Edge voices can't re-speak a recording: make the voiceover again with gen voice, or name an ElevenLabs voice")
+		return fmt.Errorf("Kokoro, Maya and Edge voices can't re-speak a recording: make the voiceover again with gen voice, or name an ElevenLabs voice")
 	}
 	f, err := os.Open(in)
 	if err != nil {

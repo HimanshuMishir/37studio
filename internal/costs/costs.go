@@ -32,6 +32,9 @@ func Quote(p map[string]any) map[string]any {
 		if u["provider"] == "kokoro" {
 			label = "Kokoro " + store.Str(u["item"])
 		}
+		if u["provider"] == "maya" {
+			label = "Maya " + store.Str(u["item"])
+		}
 		if u["provider"] == "edge" {
 			label = "Edge " + store.Str(u["item"])
 		}
