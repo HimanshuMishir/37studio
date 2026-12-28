@@ -17,7 +17,10 @@ import mlx.core as mx
 import mlx.nn as nn
 import numpy as np
 
+# Pinned, because slim() knows how these files are laid out. Changing one needs a new name for HOME (and mayaModel in maya.go).
 MODEL = "aruntemme/maya2-native-mlx-8bit"
+MODEL_REVISION = "ee18411e5f4f69dcd526b66d2b18dbb8e2f21c8e"
+CODEC_REVISION = "2bfc9ae6e89079a5cc7ed2a68436010d91a3d289"
 HOME = pathlib.Path(sys.prefix) / "maya2-slim"
 
 
@@ -26,9 +29,9 @@ def slim():
     from huggingface_hub import snapshot_download
 
     cache = pathlib.Path(sys.prefix) / "download"
-    src = pathlib.Path(snapshot_download(MODEL, cache_dir=cache, allow_patterns=["config.json", "model.safetensors", "backbone/tokenizer.json"]))
+    src = pathlib.Path(snapshot_download(MODEL, revision=MODEL_REVISION, cache_dir=cache, allow_patterns=["config.json", "model.safetensors", "backbone/tokenizer.json"]))
     config = json.loads((src / "config.json").read_text())
-    codec = pathlib.Path(snapshot_download(config["codec_repo"], cache_dir=cache, allow_patterns=[config["codec_filename"]]))
+    codec = pathlib.Path(snapshot_download(config["codec_repo"], revision=CODEC_REVISION, cache_dir=cache, allow_patterns=[config["codec_filename"]]))
     out = HOME.with_name("maya2-slim.part")
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir()

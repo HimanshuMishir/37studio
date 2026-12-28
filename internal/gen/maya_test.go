@@ -1,9 +1,9 @@
 package gen
 
 import (
-	"encoding/json"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -44,22 +44,54 @@ func TestMayaSpeaksHindi(t *testing.T) {
 	}
 }
 
-// Maya garbles a two-word sentence on its own, so it is spoken with its neighbour; a tag doesn't count as words.
-func TestShortSentencesAreJoined(t *testing.T) {
+// An install from before the model was slimmed has no slim copy: Settings offers the setup again.
+func TestMayaReady(t *testing.T) {
+	noInstalls(t)
+	venv := cacheVenv("maya")
+	os.MkdirAll(venv, 0o755)
+	os.WriteFile(filepath.Join(venv, voiceSpoke), nil, 0o644)
+	if MayaReady() {
+		t.Error("ready without its model")
+	}
+	os.Mkdir(filepath.Join(venv, mayaModel), 0o755)
+	if !MayaReady() {
+		t.Error("not ready with its model")
+	}
+}
+
+// speechPy runs an expression on speech.py's functions and answers with its JSON.
+func speechPy(t *testing.T, expr string) string {
+	t.Helper()
 	py, err := exec.LookPath("python3")
 	if err != nil {
 		t.Skip("needs python3")
 	}
-	for in, want := range map[string]string{
-		`["[excited] Wow!", "This one is long enough alone.", "Bye."]`: `["[excited] Wow! This one is long enough alone. Bye."]`,
-		`["Wow!"]`: `["Wow!"]`,
-		`[]`:       `[]`,
+	cmd := exec.Command(py, "-c", "import json\nfrom speech import *\nprint(json.dumps("+expr+"))")
+	cmd.Env = append(os.Environ(), "PYTHONPATH=.", "PYTHONDONTWRITEBYTECODE=1")
+	raw, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s: %s", expr, raw)
+	}
+	return strings.TrimSpace(string(raw))
+}
+
+// Maya garbles a two-word sentence on its own, so it is spoken with its neighbour; a tag doesn't count as words. No
+// group gets longer than the model can speak, and every sentence keeps a time of its own.
+func TestShortSentencesAreJoined(t *testing.T) {
+	for expr, want := range map[string]string{
+		`join_short(["[excited] Wow!", "This one is long enough alone.", "Bye."], 20)`: `[["[excited] Wow!", "This one is long enough alone.", "Bye."]]`,
+		`join_short(["Wow!"], 20)`:        `[["Wow!"]]`,
+		`join_short([], 20)`:              `[]`,
+		`join_short(["Bye.", "Bye."], 0)`: `[["Bye."], ["Bye."]]`,
+		`[[len(s) for s in g] for g in join_short(["a" * 25, "b" * 396], 30)]`:           `[[25], [396]]`,
+		`[[len(s) for s in g] for g in join_short(["a" * 90, "b" * 25, "c" * 396], 30)]`: `[[90, 25], [396]]`,
+
+		`cuts([10], [1] * 100)`:                          `[]`,
+		`cuts([10, 10], [1] * 60 + [0] * 21 + [1] * 60)`: `[70]`, // the pause, near its half of the letters
+		`cuts([1, 1, 1], [])`:                            `[0, 0]`,
 	} {
-		cmd := exec.Command(py, "-c", "import json, sys, speech\nprint(json.dumps(speech.join_short(json.loads(sys.argv[1]), 20)))", in)
-		cmd.Env = append(os.Environ(), "PYTHONPATH=.", "PYTHONDONTWRITEBYTECODE=1")
-		raw, err := cmd.Output()
-		if got := strings.TrimSpace(string(raw)); err != nil || !json.Valid(raw) || got != want {
-			t.Errorf("%s = %s, %v, want %s", in, got, err, want)
+		if got := speechPy(t, expr); got != want {
+			t.Errorf("%s = %s, want %s", expr, got, want)
 		}
 	}
 }

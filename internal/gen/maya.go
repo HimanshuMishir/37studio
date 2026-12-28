@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+
+	"github.com/Shaitrish/37studio/internal/config"
 )
 
 // Maya-2-Native speaks natural Hindi on this computer: free, no key, and the script stays here. It runs on Apple's MLX,
@@ -43,7 +45,19 @@ func mayaName(id string) string {
 // MayaRuns reports whether this computer can run Maya at all.
 func MayaRuns() bool { return runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" }
 
-func mayaPython() string { return readyPython("STUDIO37_MAYA_PYTHON", "maya") }
+// mayaModel is the folder maya.py writes the slimmed model into. Without it (set up by an older version, say) Maya isn't
+// ready: the first voiceover would stop to download 4 GB.
+const mayaModel = "maya2-slim"
+
+func mayaPython() string {
+	py := readyPython("STUDIO37_MAYA_PYTHON", "maya")
+	if py != "" && config.Env("STUDIO37_MAYA_PYTHON", "") == "" {
+		if _, err := os.Stat(filepath.Join(cacheVenv("maya"), mayaModel)); err != nil {
+			return ""
+		}
+	}
+	return py
+}
 
 // MayaReady reports whether Maya's Hindi voices are set up on this computer.
 func MayaReady() bool { return mayaPython() != "" }

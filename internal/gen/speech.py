@@ -56,23 +56,49 @@ TAG = r"\[[a-z ]+\]"  # a delivery tag, like [excited]
 
 
 def join_short(pieces, shortest):
-    """Puts a sentence of under `shortest` letters together with the next one, or the last with the one before it."""
-    out, held = [], ""
+    """Groups a sentence of under `shortest` letters with the next one, or with the one before where the next would make
+    the group too long or there is none. Each group is spoken in one go."""
+    def size(group):
+        return len(" ".join(group))
+
+    out, held = [], []
     for piece in pieces:
-        piece = (held + " " + piece).strip()
-        held = piece if len(re.sub(TAG, "", piece).strip()) < shortest else ""
-        if not held:
-            out.append(piece)
-    if held and out and len(out[-1]) + len(held) < LONGEST:
-        out[-1] += " " + held
-    elif held:
+        if held and size(held + [piece]) > LONGEST:
+            out.append(held)
+            held = []
+        held = held + [piece]
+        if len(re.sub(TAG, "", " ".join(held)).strip()) >= shortest:
+            out.append(held)
+            held = []
+    if held:
         out.append(held)
+    joined = []
+    for group in out:
+        short = len(re.sub(TAG, "", " ".join(group)).strip()) < shortest
+        if short and joined and size(joined[-1] + group) <= LONGEST:
+            joined[-1] = joined[-1] + group
+        else:
+            joined.append(group)
+    return joined
+
+
+def cuts(letters, loudness):
+    """Where one sentence of a group gives way to the next: the quietest moment near its share of the letters.
+    loudness: the group's level in steps of 10 ms. Answers in steps, one fewer than there are sentences."""
+    out, said = [], 0
+    for n in letters[:-1]:
+        said += n
+        guess, last = int(len(loudness) * said / sum(letters)), out[-1] + 1 if out else 1
+        near = range(max(last, guess - 70), min(len(loudness), guess + 70)) or [min(last, len(loudness))]
+        # the middle of 150 ms of quiet, so the dip inside a word doesn't pass for a pause
+        out.append(min(near, key=lambda i: (sum(loudness[max(0, i - 7):i + 8]), abs(i - guess))))
     return out
 
 
 def main(load, pad, shortest=0):
     """load(voice) answers with a function that speaks one sentence, as samples or None. pad: seconds kept around each.
-    shortest: letters under which a sentence is spoken together with its neighbour, for a model that garbles short ones."""
+    shortest: letters under which a sentence is spoken together with its neighbour, for a model that garbles short ones;
+    each still gets its own timing."""
     # Only the answer goes to stdout. The libraries print there, and so does the pip that fetches Kokoro's English word
     # list on first use, so the descriptor itself has to move, not just sys.stdout.
     answer = os.fdopen(os.dup(1), "w")
@@ -87,8 +113,8 @@ def main(load, pad, shortest=0):
 
     say = load(req["voice"])
     audio, segments, at = [], [], 0
-    for text in join_short(sentences(req["text"]), shortest):
-        spoken = say(text)
+    for group in join_short(sentences(req["text"]), shortest):
+        spoken = say(" ".join(group))
         if spoken is None:
             continue
         # The models pad both ends with silence, which adds up between sentences: keep only a little of it.
@@ -97,8 +123,13 @@ def main(load, pad, shortest=0):
             continue
         keep = int(RATE * pad)
         spoken = spoken[max(0, loud[0] - keep):loud[-1] + 1 + keep]
-        caption = " ".join(re.sub(TAG, " ", text).split())  # without delivery tags like [excited]
-        segments.append({"start": round(at / RATE, 3), "end": round((at + spoken.size) / RATE, 3), "text": caption})
+        captions = [" ".join(re.sub(TAG, " ", text).split()) for text in group]  # without delivery tags like [excited]
+        captions = [c for c in captions if c] or [""]
+        step = RATE // 100
+        level = np.abs(spoken[:spoken.size // step * step]).reshape(-1, step).mean(axis=1).tolist()
+        edges = [0] + [c * step for c in cuts([len(c) for c in captions], level)] + [spoken.size]
+        for caption, start, end in zip(captions, edges, edges[1:]):
+            segments.append({"start": round((at + start) / RATE, 3), "end": round((at + end) / RATE, 3), "text": caption})
         audio.append(spoken)
         at += spoken.size
     if not audio:
