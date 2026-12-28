@@ -19,12 +19,13 @@ var mayaScript string
 
 const mayaPackage = "mlx-audio==0.6.13"
 
-// Maya-2 has 20 voices. These are the ones trained on Hindi alone; the ones that share eleven languages speak Hindi
-// with another language's accent.
+// Maya-2 has 20 voices. These are trained on Hindi alone, or Hindi and English (Nivedita); the ones that share up
+// to eleven languages can speak Hindi with another language's accent.
 var mayaVoices = []struct{ id, name, gender string }{
 	{"maya_ritvik", "Ritvik", "male"},
 	{"maya_ishwari", "Ishwari", "female"},
 	{"maya_vrinda", "Vrinda", "female"},
+	{"maya_nivedita", "Nivedita", "female"},
 }
 
 // IsMayaVoice reports whether v is one of the Maya voice ids, like maya_ritvik.

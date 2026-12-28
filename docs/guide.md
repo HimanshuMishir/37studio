@@ -309,7 +309,7 @@ Kokoro speaks voiceovers on your own computer: no key, no cost, and your scripts
 Maya speaks more natural Hindi than Kokoro, on Macs with Apple Silicon: no key, no cost, and your scripts stay there. It doesn't run in Docker.
 
 - Click **Set up Maya** in **Settings → AI services**. It's a one-time download of about 4 GB and needs Python 3.11, 3.12 or 3.13.
-- It has three Hindi voices: Ritvik, Ishwari and Vrinda.
+- It has four Hindi voices: Ritvik, Ishwari, Vrinda and Nivedita.
 - They're used only where you pick one: in **Settings → AI services → Voices**, for a brand, or by name in chat.
 - It needs about 4 GB of free memory. A Mac with 8 GB may not manage it: close other apps first, or use Kokoro or Edge voices there.
 - For more feeling, start a sentence with a tag like `[excited]`, `[sad]` or `[laughs]`. It doesn't always follow them.
