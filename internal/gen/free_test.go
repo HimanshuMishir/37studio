@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/Shaitrish/37studio/internal/config"
@@ -15,18 +14,20 @@ import (
 func TestFreeVoicesNextToElevenLabs(t *testing.T) {
 	config.DataDir = t.TempDir()
 	store.Open()
-	for _, k := range []string{"HOME", "XDG_CACHE_HOME", "LocalAppData"} { // not this computer's own installs
-		t.Setenv(k, t.TempDir())
-	}
-	t.Setenv("STUDIO37_KOKORO_PYTHON", "")
+	noInstalls(t)
 	t.Setenv("STUDIO37_MAYA_PYTHON", "python3")
 	t.Setenv("ELEVENLABS_API_KEY", "")
 	alice := store.SettingDefault("voice_default")
 
-	// Set up but not picked: say to pick one, not to add a key.
-	if _, err := ResolveVoice(1, "hi", ""); err == nil || !strings.Contains(err.Error(), "Ritvik") {
-		t.Errorf("nothing picked = %v", err)
+	// Nothing picked: Maya speaks Hindi, but not in place of an ElevenLabs key.
+	if v, err := ResolveVoice(1, "hi", ""); err != nil || v != "maya_ritvik" {
+		t.Errorf("nothing picked = %q, %v", v, err)
 	}
+	t.Setenv("ELEVENLABS_API_KEY", "k")
+	if v := VoiceFor(1, "hi"); v != alice {
+		t.Errorf("Hindi voice with a key = %q, want ElevenLabs'", v)
+	}
+	t.Setenv("ELEVENLABS_API_KEY", "")
 	if v, err := ResolveVoice(1, "hi", "nivedita"); err != nil || v != "maya_nivedita" {
 		t.Errorf("by name = %q, %v", v, err)
 	}

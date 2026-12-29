@@ -12,6 +12,7 @@ import (
 func TestEdgeIsOptIn(t *testing.T) {
 	config.DataDir = t.TempDir()
 	store.Open()
+	noInstalls(t)
 	t.Setenv("ELEVENLABS_API_KEY", "")
 	t.Setenv("STUDIO37_KOKORO_PYTHON", "python3")
 	t.Setenv("STUDIO37_EDGE_PYTHON", "python3") // installed, but not turned on
@@ -29,6 +30,11 @@ func TestEdgeIsOptIn(t *testing.T) {
 	if v := VoiceFor(1, "hi"); v != "hf_alpha" {
 		t.Errorf("Hindi voice = %s, want Kokoro's until an Edge voice is picked", v)
 	}
+	t.Setenv("STUDIO37_KOKORO_PYTHON", "")
+	if _, err := ResolveVoice(1, "hi", ""); err == nil || !strings.Contains(err.Error(), "Swara") {
+		t.Errorf("only Edge set up and nothing picked = %v, want its voices suggested", err)
+	}
+	t.Setenv("STUDIO37_KOKORO_PYTHON", "python3")
 	store.DB.Exec("insert into settings(key, value) values('voice_default', ?)", swara)
 	if v := VoiceFor(1, "hi"); v != swara {
 		t.Errorf("Hindi voice = %s, want the picked one", v)

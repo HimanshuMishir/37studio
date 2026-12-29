@@ -172,7 +172,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
     return (
       <div className="row">
         <select className="select" value={s[k] ?? ""} onChange={(e) => setS({ ...s, [k]: e.target.value })}>
-          {!cur && <option value={s[k]}>{freeEngine({ voice_id: s[k] ?? "" }) ? `${s[k]} (${freeEngine({ voice_id: s[k] })} is off: pick another)` : meta?.env.eleven ? s[k] || "Pick a voice" : meta?.env.kokoro ? "Automatic: Kokoro, by language" : "Pick a voice"}</option>}
+          {!cur && <option value={s[k]}>{freeEngine({ voice_id: s[k] ?? "" }) ? `${s[k]} (${freeEngine({ voice_id: s[k] })} is off: pick another)` : meta?.env.eleven ? s[k] || "Pick a voice" : meta?.env.kokoro || meta?.env.maya ? "Automatic: a free voice, by language" : "Pick a voice"}</option>}
           {list.map((v) => <option key={v.id} value={v.id}>{v.name} · {languageName(v.language ?? "?")}{v.gender ? `, ${v.gender}` : ""}</option>)}
         </select>
         {cur?.preview && <button className="btn icon" type="button" title="Play a sample" aria-label={`Play ${cur.name}`} onClick={() => new Audio(cur.preview).play()}>▶</button>}
@@ -344,7 +344,7 @@ export default function Settings({ tab: tabParam }: { tab?: string }) {
               )}
               {meta?.env.maya_runs && !meta.env.maya && (
                 <div className="note-box small row wrap" style={{ gap: 10 }}>
-                  <span className="spacer">Maya speaks more natural Hindi than Kokoro, free on this Mac, and your scripts stay here. It's a one-time download of about 4 GB, and needs Python 3.11 to 3.13 and about 4 GB of free memory. A Mac with 8 GB may not manage it, even with other apps closed.</span>
+                  <span className="spacer">Maya speaks more natural Hindi than Kokoro, free on this Mac, and your scripts stay here. It's a one-time download of about 4 GB, needs Python 3.11 to 3.13, and uses about 2.5 GB of memory while it speaks.</span>
                   <button className="btn sm" disabled={addingMaya} onClick={setUpMaya}>{addingMaya ? "Setting up…" : "Set up Maya"}</button>
                 </div>
               )}

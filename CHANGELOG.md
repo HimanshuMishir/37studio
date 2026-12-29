@@ -6,7 +6,7 @@ What changed in each release of 37Studio, newest first. Your copy shows when a n
 
 ### Added
 - **Free voiceovers without a key**: click **Set up Kokoro** in Settings → AI services and videos can speak English, Spanish, French, Hindi, Italian or Portuguese on your own computer. It costs nothing and your scripts stay with you. Pick its voices in Settings or on a brand's Voices tab, next to your ElevenLabs ones.
-- **Natural Hindi voiceovers on Macs with Apple Silicon**: click **Set up Maya** in Settings → AI services for four Hindi voices that run on your own computer, free. They sound more natural than Kokoro's, but need a 4 GB download and about 4 GB of free memory, so a Mac with 8 GB may not manage them.
+- **Natural Hindi voiceovers on Macs with Apple Silicon**: click **Set up Maya** in Settings → AI services for four Hindi voices that run on your own computer, free. They sound more natural than Kokoro's, need a 4 GB download, and use about 2.5 GB of memory while they speak, so they also run on a Mac with 8 GB. Without an ElevenLabs key, Hindi videos then use them by themselves.
 - **Edge voices**, if you turn them on in Settings → AI services: Microsoft's free Hindi and Indian English voices. They're made online, so every script spoken with one goes to Microsoft; they're off until you say so, and used only where you pick one.
 
 ## [0.16.0] - 2026-11-23
